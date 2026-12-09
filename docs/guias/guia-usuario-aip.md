@@ -44,7 +44,7 @@ En **Insumos**, buscá el nombre antes de dar un alta. Para agregarlo, completá
 
 ### Fórmulas
 
-En **Fórmulas** podés buscar por nombre, filtrar y abrir **Consultar** para ver ingredientes, nutrición y costo. Administración puede crear una fórmula indicando nombre y gramos de cada insumo por porción. Revisá la porción y los totales calculados antes de guardar. Usá **Copiar** cuando necesites partir de una receta existente. Una fórmula protegida restringe cambios de receta y baja. Si el sistema rechaza una baja por productos asociados, revisá esos vínculos antes de volver a intentar.
+En **Fórmulas** podés buscar por nombre, filtrar y abrir **Ver costos y nutrición** para ver ingredientes, nutrición y costo. Administración puede crear una fórmula indicando nombre y gramos de cada insumo por porción. Revisá la porción y los totales calculados antes de guardar. Usá **Copiar** cuando necesites partir de una receta existente. Una fórmula protegida restringe cambios de receta y baja. Si el sistema rechaza una baja por productos asociados, revisá esos vínculos antes de volver a intentar.
 
 ### Productos y etiquetas
 
@@ -98,6 +98,8 @@ La ficha muestra **USD/kg** y su equivalente en **ARS/kg** usando la **venta del
 Los precios anteriores en ARS conservan moneda e importe. Los equivalentes en el historial se calculan con la cotización disponible al consultar. El valor en USD se mantiene hasta que cargues otra referencia. Acordá con Administración el criterio de IVA antes de cargar precios.
 
 ## Entender el costo
+
+En la tabla de **Fórmulas** se muestra el costo total por porción en ARS. En **Ver costos y nutrición** se muestra además su equivalente por kilo y el aporte de cada ingrediente. En **Productos**, la tabla muestra el costo por paquete y la ficha permite comparar porción y paquete. Una cotización anterior se indica expresamente. Si falla la consulta, se muestra un aviso: no significa que el costo sea cero.
 
 El costo mostrado corresponde a los insumos de la fórmula según sus precios de referencia. El costo se muestra en ARS y convierte los aportes en USD con la venta blue disponible. El costo por envase utiliza las porciones del producto, que pueden tener decimales.
 

@@ -51,14 +51,17 @@ export const ProductoNutritionalModal: React.FC<Props> = ({
 
   const [costo, setCosto] = useState<CostoProducto | null>(null);
   const [costoLoading, setCostoLoading] = useState(false);
+  const [costoError, setCostoError] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !producto) return;
     let cancelled = false;
     setCostoLoading(true);
+    setCosto(null);
+    setCostoError(false);
     ProductoService.getCosto(producto.idProducto)
       .then(c => { if (!cancelled) setCosto(c); })
-      .catch(() => { if (!cancelled) setCosto(null); })
+      .catch(() => { if (!cancelled) { setCosto(null); setCostoError(true); } })
       .finally(() => { if (!cancelled) setCostoLoading(false); });
     return () => { cancelled = true; };
   }, [isOpen, producto]);
@@ -104,10 +107,12 @@ export const ProductoNutritionalModal: React.FC<Props> = ({
 
         {/* Card de costo estimado */}
         <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Costo estimado</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Costo total de materias primas (ARS)</p>
           {costo?.cotizacionBlue && <p className="mb-2 text-xs"><NotaCotizacion blue={costo.cotizacionBlue} /></p>}
           {costoLoading ? (
             <p className="text-sm text-gray-400">Calculando…</p>
+          ) : costoError ? (
+            <p className="text-sm text-red-700">No se pudo consultar el costo. Cerrá y volvé a abrir para reintentar.</p>
           ) : !costo ? (
             <p className="text-sm text-gray-400 italic">No disponible</p>
           ) : (
@@ -116,16 +121,17 @@ export const ProductoNutritionalModal: React.FC<Props> = ({
                 <div>
                   <p className="text-xs text-gray-500">Por porción</p>
                   <p className="text-lg font-semibold text-gray-800">
-                    {costo.esParcial || costo.costoPorPorcion == null ? 'Costo incompleto' : `$${costo.costoPorPorcion.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    {costo.esParcial || costo.costoPorPorcion == null ? 'Costo incompleto' : `ARS ${costo.costoPorPorcion.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-500">Por paquete</p>
                   <p className="text-lg font-semibold text-[#5d5448]">
-                    {costo.esParcial || costo.costoPorPaquete == null ? 'Costo incompleto' : `$${costo.costoPorPaquete.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    {costo.esParcial || costo.costoPorPaquete == null ? 'Costo incompleto' : `ARS ${costo.costoPorPaquete.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </p>
                 </div>
               </div>
+              <p className="text-xs text-gray-600">No incluye envase, mano de obra ni margen de venta.</p>
               {costo.esParcial && (
                 <p className="text-xs text-amber-600">{costo.insumosSinPrecio.length > 0 ? `Sin precio en ARS disponible: ${costo.insumosSinPrecio.join(', ')}` : 'La composición no tiene insumos.'}</p>
               )}

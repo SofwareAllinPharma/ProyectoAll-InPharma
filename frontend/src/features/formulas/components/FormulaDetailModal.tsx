@@ -63,7 +63,7 @@ const FormulaDetailModal: React.FC<Props> = ({ isOpen, formula, onClose }) => {
       backdropClassName="bg-black/40"
     >
       <ModalHeader>
-        <span className="text-2xl ">Información Nutricional</span>
+        <span className="text-2xl ">Costos y nutrición</span>
       </ModalHeader>
 
       <div className="p-6 overflow-y-auto flex-1">
@@ -75,7 +75,7 @@ const FormulaDetailModal: React.FC<Props> = ({ isOpen, formula, onClose }) => {
 
         {/* Costo estimado por porción */}
         <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mb-2">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Costo estimado por porción</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Costo total de materias primas por porción (ARS)</p>
           {costo?.cotizacionBlue && <p className="mb-2 text-xs"><NotaCotizacion blue={costo.cotizacionBlue} /></p>}
           {costoLoading ? (
             <p className="text-sm text-gray-400">Calculando…</p>
@@ -86,8 +86,12 @@ const FormulaDetailModal: React.FC<Props> = ({ isOpen, formula, onClose }) => {
           ) : (
             <div className="space-y-1">
               <p className="text-lg font-semibold text-gray-800">
-                {costo.esParcial || costo.costoPorPorcion == null ? 'Costo incompleto' : `$${costo.costoPorPorcion.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                {costo.esParcial || costo.costoPorPorcion == null ? 'Costo incompleto' : `ARS ${costo.costoPorPorcion.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </p>
+              {!costo.esParcial && costo.costoPorPorcion != null && formula.porcion > 0 && (
+                <p className="text-sm text-gray-700">Por kilo: ARS {(costo.costoPorPorcion * 1000 / formula.porcion).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/kg</p>
+              )}
+              <p className="text-xs text-gray-600">Suma de los aportes de todos los insumos. No incluye envase, mano de obra ni margen de venta.</p>
               {costo.esParcial && (
                 <p className="text-xs text-amber-600">{costo.insumosSinPrecio.length > 0 ? `Sin precio en ARS disponible: ${costo.insumosSinPrecio.join(', ')}` : 'La fórmula no tiene insumos.'}</p>
               )}

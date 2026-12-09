@@ -1,3 +1,4 @@
+import CostoFormulaCell from './CostoFormulaCell';
 import React, { useState } from "react";
 import FormulaDetailModal from "./FormulaDetailModal";
 import type { Formula } from "../types/formula.types";
@@ -102,6 +103,12 @@ export const FormulasTable: React.FC<FormulasTableProps> = ({
       ),
     },
     {
+      key: "costo",
+      title: "Costo total/porción (ARS)",
+      align: "center",
+      render: (f: Formula) => <CostoFormulaCell key={`${f.id}:${JSON.stringify(f.insumos)}`} idFormula={f.id} />,
+    },
+    {
       key: "kcal",
       title: "Kcal",
       align: "center",
@@ -165,7 +172,7 @@ export const FormulasTable: React.FC<FormulasTableProps> = ({
             items={[
               {
                 key: "view",
-                label: "Consultar",
+                label: "Ver costos y nutrición",
                 icon: EyeIcon,
                 onClick: () => setDetailFormula(f),
               },

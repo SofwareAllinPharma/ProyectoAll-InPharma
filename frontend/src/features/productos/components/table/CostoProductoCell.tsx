@@ -12,6 +12,8 @@ export default function CostoProductoCell({ idProducto }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setCosto(null);
     ProductoService.getCosto(idProducto)
       .then(c => { if (!cancelled) setCosto(c); })
       .catch(() => { if (!cancelled) setCosto(null); })
@@ -20,17 +22,18 @@ export default function CostoProductoCell({ idProducto }: Props) {
   }, [idProducto]);
 
   if (loading) return <span className="text-gray-300 text-xs">…</span>;
-  if (!costo) return <span className="text-gray-400 text-xs">—</span>;
+  if (!costo) return <span className="text-red-700 text-xs">No se pudo consultar</span>;
 
   const fmt = (n: number) =>
-    n.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
+    n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <span
       className="text-gray-800 text-sm tabular-nums"
       title={costo.esParcial ? (costo.insumosSinPrecio.length ? `Sin precio: ${costo.insumosSinPrecio.join(', ')}` : 'La fórmula no tiene insumos.') : undefined}
     >
-      {costo.esParcial || costo.costoPorPaquete == null ? 'Costo incompleto' : fmt(costo.costoPorPaquete)}
+      {costo.esParcial || costo.costoPorPaquete == null ? 'Costo incompleto' : `ARS ${fmt(costo.costoPorPaquete)}`}
+      {costo.cotizacionBlue && !costo.cotizacionBlue.esDeHoy && <span className="block text-xs text-amber-800">Cotización anterior</span>}
     </span>
   );
 }
