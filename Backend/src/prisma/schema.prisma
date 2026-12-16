@@ -111,6 +111,7 @@ model Proveedor {
 }
 
 model PrecioInsumo {
+  esReferencia Boolean  @default(false)
   id          Int       @id @default(autoincrement())
   idInsumo    Int
   idProveedor Int
@@ -304,6 +305,7 @@ model CambioEstadoPedido {
 }
 
 model Pedido {
+  estimacion Json?
   productoSnapshot Json?
   composicionCapturadaAt DateTime?
   numPedido                Int                   @id @default(autoincrement())

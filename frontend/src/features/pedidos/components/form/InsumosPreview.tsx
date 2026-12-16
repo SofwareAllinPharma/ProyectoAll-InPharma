@@ -1,96 +1,36 @@
-import React from "react";
-import type { Producto } from "../../../productos/types/producto.types";
+import { useEffect, useState } from 'react';
+import type { Producto } from '../../../productos/types/producto.types';
+import type { EstimacionOrden } from '../../types/pedido.types';
+import { PedidoService } from '../../services/pedido.service';
+import { insumosEstimados } from '../../utils/insumos.utils';
+import InsumosRequeridosTable from '../detail/InsumosRequeridosTable';
 
 interface Props {
   selected?: Producto | null;
   gramos?: number | null;
-  error?: string | undefined;
+  error?: string;
 }
 
-const formatQty = (v: number | string | undefined | null) => {
-  if (v === undefined || v === null || v === "") return "-";
-  const n = Number(v);
-  if (Number.isNaN(n)) return String(v);
-  if (Number.isInteger(n)) return String(n);
-  return Number(n.toFixed(4)).toString();
-};
+export default function InsumosPreview({ selected, gramos, error }: Props) {
+  const id = selected?.idProducto;
+  const cantidad = Number(gramos?.toFixed(4));
+  const [resultado, setResultado] = useState<{ id: number; cantidad: number; estimacion: EstimacionOrden | null }>();
+  useEffect(() => {
+    if (!id || !(cantidad > 0)) return;
+    let vigente = true;
+    const timer = setTimeout(async () => {
+      const estimacion = await PedidoService.estimar(id, cantidad).catch(() => null);
+      if (vigente) setResultado({ id, cantidad, estimacion });
+    }, 250);
+    return () => { vigente = false; clearTimeout(timer); };
+  }, [id, cantidad]);
 
-const InsumosPreview: React.FC<Props> = ({ selected, gramos, error }) => {
-  const convGramos = gramos || 0;
-
-  const computeInsumos = () => {
-    if (!selected || !convGramos || !selected.formula?.insumos) return [];
-
-    const totalFormula =
-      selected.formula.insumos.reduce(
-        (s, i) => s + (i.cantidadInsumo || 0),
-        0
-      ) || 0;
-    const factor = totalFormula > 0 ? convGramos / totalFormula : 0;
-
-    return selected.formula.insumos.map((fi) => ({
-      nombre: fi.insumo?.nombre || `Insumo ${fi.idInsumo}`,
-      cantidad: +((fi.cantidadInsumo || 0) * factor).toFixed(4),
-    }));
-  };
-
-  const insumos = computeInsumos();
-
-  return (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-2">
-        Insumos Requeridos
-      </label>
-      {!selected || !convGramos ? (
-        <div className="p-3 border border-gray-200 rounded-md bg-gray-50 min-h-[80px] flex items-center justify-center">
-          <div className="text-sm text-gray-500 text-center">
-            Seleccione un producto y cantidad para ver los insumos requeridos.
-          </div>
-        </div>
-      ) : insumos.length === 0 ? (
-        <div className="p-3 border border-gray-200 rounded-md bg-gray-50 min-h-[80px] flex items-center justify-center">
-          <div className="text-sm text-gray-500 text-center">
-            No hay insumos en la fórmula del producto.
-          </div>
-        </div>
-      ) : (
-        <div className="border border-gray-200 rounded-md bg-white overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr className="border-b border-gray-200">
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-600">
-                  Insumo
-                </th>
-                <th className="px-3 py-2 text-right text-xs font-medium text-gray-600">
-                  Cantidad
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-100">
-              {insumos.map((i, idx) => (
-                <tr
-                  key={i.nombre}
-                  className={`hover:bg-gray-50 transition-colors ${
-                    idx % 2 === 0 ? "bg-white" : "bg-gray-50/30"
-                  }`}
-                >
-                  <td className="px-3 py-2 text-gray-900">{i.nombre}</td>
-                  <td className="px-3 py-2 text-right font-medium text-[#5d5448]">
-                    {formatQty(i.cantidad)} g
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {error && (
-        <p className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded-md border border-red-200">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};
-
-export default InsumosPreview;
+  if (error) return <p className="text-sm text-red-700">{error}</p>;
+  if (!id || !(cantidad > 0)) return <p className="text-sm text-gray-500">Elegí un producto y una cantidad para estimar los insumos.</p>;
+  if (resultado?.id !== id || resultado.cantidad !== cantidad) return <p role="status">Calculando insumos…</p>;
+  if (!resultado.estimacion) return <p role="alert" className="text-sm text-amber-900">No se pudo consultar la estimación. Verificá el detalle al crear la orden.</p>;
+  return <>
+    <InsumosRequeridosTable insumos={insumosEstimados(resultado.estimacion)} estimacion={resultado.estimacion} />
+    <p className="mt-2 text-xs text-gray-600">Vista previa. Al crear la orden se guardarán los precios vigentes en ese momento.</p>
+  </>;
+}

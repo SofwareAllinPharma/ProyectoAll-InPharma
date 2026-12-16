@@ -42,19 +42,19 @@ export default function ProveedorDetailModal({ proveedor, onClose }: { proveedor
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {detalle && <>
           <section>
-            <h3 className="font-semibold mb-2">Insumos con referencia vigente ({vigentes.length})</h3>
-            {vigentes.length === 0 ? <p className="text-sm text-gray-500">Este proveedor no tiene precios de referencia vigentes.</p> : (
+            <h3 className="font-semibold mb-2">Precios vigentes ({vigentes.length})</h3>
+            {vigentes.length === 0 ? <p className="text-sm text-gray-500">Este proveedor no tiene precios vigentes.</p> : (
               <div className="overflow-x-auto"><table className="w-full text-sm">
-                <thead><tr className="border-b text-left text-gray-500"><th className="py-2">Insumo</th><th className="py-2 text-right">Referencia por kg</th><th className="py-2 pl-3">Vigente desde</th></tr></thead>
+                <thead><tr className="border-b text-left text-gray-500"><th className="py-2">Insumo</th><th className="py-2 text-right">Precio por kg</th><th className="py-2 pl-3">Vigente desde</th></tr></thead>
                 <tbody>{vigentes.map(p => <tr key={p.id} className="border-b border-gray-100">
-                  <td className="py-2">{p.insumo.nombre}{!p.insumo.activo && <span className="text-xs text-gray-500"> (inactivo)</span>}</td>
+                  <td className="py-2">{p.insumo.nombre}{p.esReferencia && <span className="block text-xs font-medium text-green-800">Referencia de costos</span>}{!p.insumo.activo && <span className="text-xs text-gray-500"> (inactivo)</span>}</td>
                   <td className="py-2 text-right tabular-nums"><PrecioReferencia precio={p} detalle /></td><td className="py-2 pl-3">{fecha(p.fechaDesde)}</td>
                 </tr>)}</tbody>
               </table></div>
             )}
           </section>
           <details>
-            <summary className="cursor-pointer text-sm font-medium">Historial de referencias ({historicos.length})</summary>
+            <summary className="cursor-pointer text-sm font-medium">Historial de precios ({historicos.length})</summary>
             {historicos.length === 0 ? <p className="text-sm text-gray-500 mt-2">Sin precios anteriores.</p> : (
               <ul className="divide-y divide-gray-100 mt-2 text-sm">{historicos.map(p => <li key={p.id} className="py-3">
                 <p className="font-medium">{p.insumo.nombre} · <PrecioReferencia precio={p} detalle /></p>

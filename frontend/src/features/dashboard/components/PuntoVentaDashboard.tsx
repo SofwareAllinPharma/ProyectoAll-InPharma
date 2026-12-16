@@ -18,8 +18,8 @@ export default function PuntoVentaDashboard() {
   const [salidaOpen, setSalidaOpen] = useState(false);
 
   // Resolución por nombre (ver depositosConfig.ts). undefined si aún no fue creado.
-  const estanteria = useMemo(() => findDepositoByRole(depositos, 'estanteria'), [depositos]);
-  const atras = useMemo(() => findDepositoByRole(depositos, 'atras'), [depositos]);
+  const estanteria = useMemo(() => findDepositoByRole(depositos.filter(d => d.estado !== false), 'estanteria'), [depositos]);
+  const atras = useMemo(() => findDepositoByRole(depositos.filter(d => d.estado !== false), 'atras'), [depositos]);
 
   useEffect(() => {
     // Espera a tener la lista de depósitos para resolver por nombre.
@@ -112,7 +112,7 @@ export default function PuntoVentaDashboard() {
 
         <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100 space-y-3">
           <h2 className="text-lg font-semibold text-[#5d5448]">Recorrido del producto</h2>
-          <p className="text-sm text-gray-700">Fábrica-Atrás → Intermedio → Estantería → Venta</p>
+          <p className="text-sm text-gray-700">Depósito Atrás → Depósito Intermedio → Estantería → Venta</p>
           <p className="text-sm text-gray-600">Los traslados de cajas quedan confirmados al registrar los dos responsables. Las ventas se descuentan de Estantería.</p>
           <p className="text-xs text-gray-500">Las alertas usan unidades físicas de cajas y los umbrales configurados, incluyendo productos sin stock.</p>
         </div>

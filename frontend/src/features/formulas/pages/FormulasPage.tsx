@@ -15,7 +15,7 @@ import { useAuth } from '../../../lib/auth';
 
 const FormulasPage: React.FC = () => {
   const { show } = useToast() as any;
-  const { isAdminSis, isAdminFab, isTecnico } = useAuth();
+  const { isAdminSis, isAdminFab } = useAuth();
   const [formulas, setFormulas] = useState<Formula[]>([]);
   const formulasRef = useRef<Formula[]>([]);
   const [filtered, setFiltered] = useState<Formula[]>([]);
@@ -33,7 +33,7 @@ const FormulasPage: React.FC = () => {
   const [formLoading, setFormLoading] = useState(false);
 
   const canEditProtected = isAdminSis || isAdminFab;
-  const canCreateOrEdit = !isTecnico;
+  const canCreateOrEdit = isAdminSis || isAdminFab;
 
   const syncFormulas = (data: Formula[]) => { setFormulas(data); formulasRef.current = data; setFiltered(data); };
 
@@ -193,8 +193,8 @@ const FormulasPage: React.FC = () => {
       ) : (
         <FormulasTable
           formulas={filtered}
-          onEdit={openEdit}
-          onDelete={openDelete}
+          onEdit={canCreateOrEdit ? openEdit : undefined}
+          onDelete={canCreateOrEdit ? openDelete : undefined}
           onCopy={canCreateOrEdit ? createCopy : undefined}
         />
       )}

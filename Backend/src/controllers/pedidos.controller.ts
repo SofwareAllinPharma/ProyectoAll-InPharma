@@ -26,6 +26,14 @@ export class PedidosController {
     }
   }
 
+  async estimacion(req: Request, res: Response) {
+    try {
+      res.json(await service.estimacion(Number(req.query.idProducto), Number(req.query.gramos)));
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'No se pudo estimar la orden' });
+    }
+  }
+
   async detail(req: Request, res: Response) {
     try {
       const numPedido = Number(req.params.id);

@@ -14,7 +14,16 @@ export interface Insumo {
   otroAlias?: string;
 }
 
+export interface NuevoPrecio {
+  idProveedor: number;
+  precioPorKg: number;
+  moneda: 'USD';
+  esReferencia: boolean;
+  observacion?: string;
+}
+
 export interface CreateInsumoDto {
+  precioInicial?: NuevoPrecio;
   nombre: string;
   cal_100g: number;
   grasasTotales_100g: number;
@@ -41,6 +50,7 @@ export interface PrecioInsumo extends ImporteReferencia {
   idProveedor: number;
   precioPorKg: number;
   activo: boolean;
+  esReferencia: boolean;
   fechaDesde: string;
   fechaHasta: string | null;
   observacion: string | null;

@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/ui/modales/Modal';
 import ModalHeader from '../../../components/ui/modales/ModalHeader';
@@ -30,6 +31,8 @@ export default function ProveedorFormModal({ open, proveedor, onSave, onCancel }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
+    if (saving) return;
     if (!form.nombre.trim()) { setError('El nombre es obligatorio.'); return; }
     setSaving(true);
     try {
@@ -40,8 +43,9 @@ export default function ProveedorFormModal({ open, proveedor, onSave, onCancel }
         cuit: form.cuit?.trim() || undefined,
         razonSocial: form.razonSocial?.trim() || undefined,
       });
-    } catch (e: any) {
-      setError(e?.message ?? 'Error al guardar');
+    } catch (e) {
+      const fallback = 'No se pudo confirmar el guardado. Revisá la lista de proveedores antes de reintentar.';
+      setError(isAxiosError(e) ? (e.response?.data?.error ?? fallback) : e instanceof Error ? e.message : fallback);
     } finally {
       setSaving(false);
     }
@@ -50,7 +54,7 @@ export default function ProveedorFormModal({ open, proveedor, onSave, onCancel }
   const isEditing = !!proveedor;
 
   return (
-    <Modal open={open} onClose={onCancel} containerClass="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 max-h-[90vh] flex flex-col">
+    <Modal open={open} className="!z-[12000]" onClose={() => { if (!saving) onCancel(); }} containerClass="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 max-h-[90vh] flex flex-col">
       <ModalHeader>{isEditing ? 'Editar proveedor' : 'Nuevo proveedor'}</ModalHeader>
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
         <div className="p-6 flex-1 overflow-auto min-h-0 space-y-4">
@@ -77,7 +81,7 @@ export default function ProveedorFormModal({ open, proveedor, onSave, onCancel }
           {error && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-md p-2">{error}</p>}
         </div>
         <div className="flex gap-3 px-6 py-4 flex-none border-t border-gray-100">
-          <button type="button" onClick={onCancel} className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">Cancelar</button>
+          <button type="button" disabled={saving} onClick={onCancel} className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">Cancelar</button>
           <button type="submit" disabled={saving} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-[#5d5448] rounded-lg hover:bg-[#4a433e] disabled:opacity-50 transition-colors">
             {saving ? 'Guardando…' : isEditing ? 'Guardar' : 'Crear proveedor'}
           </button>

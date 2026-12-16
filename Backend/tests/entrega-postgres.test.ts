@@ -51,8 +51,16 @@ test('entrega AIP sobre PostgreSQL temporal: stock, producción, precios y permi
     const producto = await prisma.producto.create({ data: { nombreComercial: `Producto sintético ${stamp}`, idFormula: formula.id, pesoNeto: 200, cantPorcionesAportadas: 5, diasVencimiento: 90, sku: `TEST-${stamp}` } });
     const proveedor = await prisma.proveedor.create({ data: { nombre: `Proveedor sintético ${stamp}` } });
     const request = (path: string, role: string, body?: unknown) => fetch(base + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + tokens[role], 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    await t.test('reintentar la misma ficha de proveedor no duplica el alta', async () => {
+      const altas = await Promise.all([1, 2].map(async () => {
+        const respuesta = await request('/proveedores', 'ADMINFAB', { nombre: `Reintento ${stamp}` });
+        assert.equal(respuesta.status, 201);
+        return (await respuesta.json() as { id: number }).id;
+      }));
+      assert.equal(altas[0], altas[1]);
+    });
     await t.test('precio vigente único incluso con diez cargas concurrentes, historia intacta', async () => {
-      await Promise.all(Array.from({ length: 10 }, (_, i) => precios.setNuevoPrecio(insumo.id, { idProveedor: proveedor.id, precioPorKg: 1000 + i })));
+      await Promise.all(Array.from({ length: 10 }, (_, i) => precios.setNuevoPrecio(insumo.id, { idProveedor: proveedor.id, precioPorKg: 1000 + i, esReferencia: true })));
       assert.equal(await prisma.precioInsumo.count({ where: { idInsumo: insumo.id } }), 10);
       assert.equal(await prisma.precioInsumo.count({ where: { idInsumo: insumo.id, activo: true } }), 1);
     });
@@ -63,10 +71,10 @@ test('entrega AIP sobre PostgreSQL temporal: stock, producción, precios y permi
       assert.equal((await request(`/proveedores/${proveedor.id}`, 'ADMINFAB')).status, 200);
       const costo = await (await request(`/productos/${producto.idProducto}/costo`, 'ADMINFAB')).json() as { costoPorPaquete: number; esParcial: boolean };
       assert.equal(costo.esParcial, false); assert.ok(costo.costoPorPaquete > 0);
-      await prisma.precioInsumo.updateMany({ where: { idInsumo: insumo.id }, data: { activo: false } });
+      await prisma.precioInsumo.updateMany({ where: { idInsumo: insumo.id }, data: { activo: false, esReferencia: false } });
       const faltante = await (await request(`/formulas/${formula.id}/costo`, 'TECNICO')).json() as { costoPorPorcion: number | null; esParcial: boolean };
       assert.equal(faltante.costoPorPorcion, null); assert.equal(faltante.esParcial, true);
-      await precios.setNuevoPrecio(insumo.id, { idProveedor: proveedor.id, precioPorKg: 1000 });
+      await precios.setNuevoPrecio(insumo.id, { idProveedor: proveedor.id, precioPorKg: 1000, esReferencia: true });
     });
     await t.test('USD conserva el importe y recalcula costos con la última venta blue', async () => {
       const path = `/insumos/${insumo.id}/precios`;
@@ -75,14 +83,20 @@ test('entrega AIP sobre PostgreSQL temporal: stock, producción, precios y permi
       assert.equal((await carga.json() as { moneda: string }).moneda, 'USD');
 
       const leerCosto = async (path: string) => (await (await request(path, 'ADMINFAB')).json()) as {
-        costoPorPorcion: number | null; costoPorPaquete?: number | null;
+        costoPorPorcion: number | null; costoPorPaquete?: number | null; faltaCotizacionBlue: boolean; insumosSinPrecio: string[];
       };
       const costoProducto = `/productos/${producto.idProducto}/costo`;
-      assert.equal((await leerCosto(costoProducto)).costoPorPorcion, null);
+      for (const ruta of [costoProducto, `/formulas/${formula.id}/costo`]) {
+        const sinBlue = await leerCosto(ruta);
+        assert.equal(sinBlue.costoPorPorcion, null);
+        assert.equal(sinBlue.faltaCotizacionBlue, true);
+        assert.deepEqual(sinBlue.insumosSinPrecio, []);
+      }
 
-      const publicadaEn = new Date(Date.now() - 60_000);
+      const publicadaEn = new Date(Date.now() - 2 * 86_400_000);
       await prisma.cotizacionBlue.create({ data: { publicadaEn, ventaArsPorUsd: 1555 } });
       assert.equal((await leerCosto(costoProducto)).costoPorPaquete, 3110);
+      assert.equal((await precios.listByInsumo(insumo.id))[0].cotizacionBlue?.esDeHoy, false);
       assert.equal((await leerCosto(`/formulas/${formula.id}/costo`)).costoPorPorcion, 622);
       await prisma.cotizacionBlue.create({ data: { publicadaEn: new Date(), ventaArsPorUsd: 1600 } });
       assert.equal((await leerCosto(costoProducto)).costoPorPaquete, 3200);
@@ -95,7 +109,61 @@ test('entrega AIP sobre PostgreSQL temporal: stock, producción, precios y permi
         [['USD', 10, 16000]],
       );
       assert.ok(historial.some(p => !p.activo && p.moneda === 'ARS' && p.precioPorKg === 1000));
-      await precios.setNuevoPrecio(insumo.id, { idProveedor: proveedor.id, precioPorKg: 1000 });
+      await precios.setNuevoPrecio(insumo.id, { idProveedor: proveedor.id, precioPorKg: 1000, esReferencia: true });
+    });
+    await t.test('alta atómica, reintentos, referencias simultáneas y cierre sin borrar historia', async () => {
+      const { id, ...datos } = insumo;
+      const nombre = 'Alta ' + stamp;
+      const precioInicial = { idProveedor: proveedor.id, precioPorKg: 10, moneda: 'USD', esReferencia: true };
+      const alta = { ...datos, nombre, precioInicial };
+      assert.equal((await request('/insumos', 'ADMINFAB', { ...alta, precioInicial: { ...precioInicial, idProveedor: -1 } })).status, 400);
+      assert.equal(await prisma.insumo.count({ where: { nombre } }), 0);
+      const respuestas = await Promise.all([request('/insumos', 'ADMINFAB', alta), request('/insumos', 'ADMINFAB', alta)]);
+      assert.deepEqual(respuestas.map(r => r.status).sort(), [201, 400]);
+      const creado = await prisma.insumo.findFirstOrThrow({ where: { nombre }, include: { precios: true } });
+      assert.equal(creado.precios.length, 1);
+      const primero = creado.precios[0];
+      const otro = await prisma.proveedor.create({ data: { nombre: 'Alternativo ' + stamp } });
+      const barato = await precios.setNuevoPrecio(id, { idProveedor: otro.id, precioPorKg: 50 });
+      const costo = async (path: string) => {
+        const respuesta = await request(path, 'ENCPTOVENTA');
+        assert.equal(respuesta.status, 200);
+        return (await respuesta.json() as { costoPorPorcion: number }).costoPorPorcion;
+      };
+      const costoFormula = '/formulas/' + formula.id + '/costo';
+      const costoProducto = '/productos/' + producto.idProducto + '/costo';
+      assert.equal((await fetch(base + costoFormula)).status, 401);
+      assert.equal(await costo(costoFormula), 40);
+      assert.equal(await costo(costoProducto), 40);
+      await precios.modificarVigente(id, barato.id, 'referencia');
+      assert.equal(await costo(costoFormula), 2);
+      assert.equal(await costo(costoProducto), 2);
+      const original = await prisma.precioInsumo.findFirstOrThrow({ where: { idInsumo: id, idProveedor: proveedor.id, activo: true } });
+      await precios.modificarVigente(id, original.id, 'referencia');
+      await precios.modificarVigente(id, barato.id, 'cerrar');
+      const segundo = await precios.setNuevoPrecio(creado.id, { idProveedor: otro.id, precioPorKg: 1 });
+      assert.equal(segundo.esReferencia, false);
+      await assert.rejects(precios.modificarVigente(id, segundo.id, 'referencia'));
+      await assert.rejects(precios.modificarVigente(creado.id, primero.id, 'cerrar'));
+      await assert.rejects(prisma.precioInsumo.update({ where: { id: primero.id }, data: { esReferencia: false } }));
+      const ruta = '/insumos/' + creado.id + '/precios/' + segundo.id + '/referencia';
+      const elegir = (role: string) => fetch(base + ruta, { method: 'PUT', headers: { Authorization: 'Bearer ' + tokens[role] } });
+      assert.equal((await elegir('TECNICO')).status, 403);
+      assert.equal((await elegir('ADMINSIS')).status, 200);
+      assert.equal((await request('/insumos/precios', 'TECNICO')).status, 403);
+      assert.equal((await request('/insumos/precios', 'ADMINFAB')).status, 200);
+      await Promise.all(Array.from({ length: 10 }, (_, i) => precios.modificarVigente(creado.id, i % 2 ? primero.id : segundo.id, 'referencia')));
+      const vigentes = await precios.listByInsumo(creado.id);
+      assert.equal(vigentes.filter(p => p.activo).length, 2);
+      assert.equal(vigentes.filter(p => p.esReferencia).length, 1);
+      const referencia = vigentes.find(p => p.esReferencia)!;
+      const renovado = await precios.setNuevoPrecio(creado.id, { idProveedor: referencia.idProveedor, precioPorKg: 55 });
+      assert.equal(renovado.esReferencia, true);
+      await assert.rejects(precios.modificarVigente(creado.id, referencia.id, 'referencia'));
+      await precios.modificarVigente(creado.id, vigentes.find(p => !p.esReferencia)!.id, 'cerrar');
+      await precios.modificarVigente(creado.id, renovado.id, 'cerrar');
+      await assert.rejects(precios.setNuevoPrecio(creado.id, { idProveedor: otro.id, precioPorKg: 5 }), /primer precio/);
+      assert.equal((await precios.listByInsumo(creado.id)).filter(p => !p.activo && p.fechaHasta).length, 3);
     });
     const pedido = await prisma.pedido.create({ data: { idProducto: producto.idProducto, mailUsuarioCreador: `aip-test-ADMINFAB-${stamp}@example.invalid`, idPerfilCreador: perfiles.ADMINFAB, cantAProducir_gramos: 5000, cantAProducir_paquetes: 25, cantAProducir_porciones: 125 } });
     const enElab = await prisma.estadoPedido.upsert({ where: { nombre: 'EnElaboración' }, create: { nombre: 'EnElaboración' }, update: {} });

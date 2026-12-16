@@ -1,3 +1,4 @@
+import { depositoOperativo, nombresDeposito } from './depositosOperativos';
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { calcularEstado } from './inventario.estado';
@@ -139,7 +140,7 @@ export class LotesService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(464701, ${idProducto}::int)`;
       const depositos = await tx.deposito.findMany({ where: { id: { in: [idDepositoOrigen, idDepositoDestino] }, estado: true }, select: { id: true, nombre: true } });
       if (depositos.length !== 2) throw new Error("Origen y destino deben ser depósitos activos");
-      const haciaVenta = ["Estantería", "Estanteria"].includes(depositos.find(d => d.id === idDepositoDestino)!.nombre);
+      const haciaVenta = nombresDeposito.estanteria.includes(depositos.find(d => d.id === idDepositoDestino)!.nombre);
       const cajas = await tx.caja.findMany({
         where: { idDeposito: idDepositoOrigen, unidades: { gt: 0 }, lote: { idProducto, ...(haciaVenta ? { fechaVencimiento: { gt: new Date() } } : {}) } },
         orderBy: [{ lote: { fechaElaboracion: "asc" } }, { id: "asc" }],
@@ -200,7 +201,7 @@ export class LotesService {
     if (!["VENTA", "VENTA_MOSTRADOR", "VENTA_WEB", "AJUSTE"].includes(motivo)) throw new Error("Motivo de salida no válido");
     const deposito = await tx.deposito.findUnique({ where: { id: idDeposito } });
     if (!deposito?.estado) throw new Error("Depósito inexistente o inactivo");
-    if (motivo !== "AJUSTE" && !["Estantería", "Estanteria"].includes(deposito.nombre)) {
+    if (motivo !== "AJUSTE" && (await depositoOperativo('estanteria', tx))?.id !== idDeposito) {
       throw new Error("Las ventas se registran únicamente desde Estantería. Trasladá primero las cajas al depósito de venta.");
     }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(464701, ${idProducto}::int)`;
@@ -238,9 +239,7 @@ export class LotesService {
     const ya = await prisma.wooOrderProcesada.findUnique({ where: { orderId } });
     if (ya) return { yaProcesada: true, orderId };
 
-    const estanteria = await prisma.deposito.findFirst({
-      where: { nombre: { in: ["Estantería", "Estanteria"] }, estado: true },
-    });
+    const estanteria = await depositoOperativo('estanteria');
     if (!estanteria) throw new Error("No se encontró el depósito 'Estantería'");
 
     // Resolver cada SKU a un producto antes de la transacción.
@@ -273,21 +272,12 @@ export class LotesService {
     return { procesada: true, orderId, items: resueltos.length };
   }
 
-  // Devuelve el id del depósito "Estantería" (o null si no existe).
-  private async getEstanteriaId(): Promise<number | null> {
-    const est = await prisma.deposito.findFirst({
-      where: { nombre: { in: ["Estantería", "Estanteria"] }, estado: true },
-      select: { id: true },
-    });
-    return est?.id ?? null;
-  }
-
   // Si el depósito afectado es la estantería, avisa a n8n el nuevo stock (para actualizar Woo).
   private async notificarSiEstanteria(idDeposito: number, idProductos: number[]) {
     try {
       const url = process.env.N8N_STOCK_WEBHOOK_URL;
       if (!url) return;
-      const estanteriaId = await this.getEstanteriaId();
+      const estanteriaId = (await depositoOperativo('estanteria'))?.id;
       if (!estanteriaId || estanteriaId !== idDeposito) return;
 
       const productos = await Promise.all(

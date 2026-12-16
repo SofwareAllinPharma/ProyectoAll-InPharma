@@ -1,3 +1,4 @@
+import { esEstanteria } from '../depositosConfig';
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/ui/modales/Modal';
 import { LoteStockService, type StockProducto } from '../services/lote.service';
@@ -17,6 +18,7 @@ const MOTIVOS = [
 ];
 
 export default function EgresoModal({ isOpen, idDeposito, depositoNombre, onClose, onDone }: Props) {
+  const venta = esEstanteria(depositoNombre);
   const [stock, setStock] = useState<StockProducto[]>([]);
   const [idProducto, setIdProducto] = useState<number | ''>('');
   const [unidades, setUnidades] = useState('');
@@ -26,9 +28,9 @@ export default function EgresoModal({ isOpen, idDeposito, depositoNombre, onClos
 
   useEffect(() => {
     if (!isOpen || idDeposito == null) { setStock([]); return; }
-    setIdProducto(''); setUnidades(''); setMotivo('VENTA_MOSTRADOR'); setError(''); setSubmitting(false);
+    setIdProducto(''); setUnidades(''); setMotivo(venta ? 'VENTA_MOSTRADOR' : 'AJUSTE'); setError(''); setSubmitting(false);
     LoteStockService.stockPorDeposito(idDeposito).then(setStock).catch(() => setStock([]));
-  }, [isOpen, idDeposito]);
+  }, [isOpen, idDeposito, venta]);
 
   const prodSel = stock.find((p) => p.idProducto === idProducto);
   const disponible = (motivo === 'AJUSTE' ? prodSel?.totalUnidades : prodSel?.unidadesVigentes) ?? 0;
@@ -62,6 +64,7 @@ export default function EgresoModal({ isOpen, idDeposito, depositoNombre, onClos
       </div>
 
       <div className="p-6 flex-1 overflow-auto min-h-0 space-y-4">
+        {!venta && <p className="text-sm text-amber-800">Las ventas se registran desde Estantería. Acá solo podés registrar ajustes o mermas.</p>}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Producto <span className="text-red-500">*</span></label>
           <select className={cls} value={idProducto} onChange={(e) => { setIdProducto(e.target.value ? Number(e.target.value) : ''); setError(''); }}>
@@ -81,7 +84,7 @@ export default function EgresoModal({ isOpen, idDeposito, depositoNombre, onClos
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Motivo</label>
           <select className={cls} value={motivo} onChange={(e) => setMotivo(e.target.value)}>
-            {MOTIVOS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            {MOTIVOS.filter(m => venta || m.value === "AJUSTE").map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </div>
 

@@ -76,6 +76,7 @@ const FormulaDetailModal: React.FC<Props> = ({ isOpen, formula, onClose }) => {
         {/* Costo estimado por porción */}
         <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mb-2">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Costo total de materias primas por porción (ARS)</p>
+          {costo?.faltaCotizacionBlue && <p className="mb-2 text-xs text-amber-800">Sin cotización blue de venta disponible. No se pueden convertir las referencias en USD.</p>}
           {costo?.cotizacionBlue && <p className="mb-2 text-xs"><NotaCotizacion blue={costo.cotizacionBlue} /></p>}
           {costoLoading ? (
             <p className="text-sm text-gray-400">Calculando…</p>
@@ -91,8 +92,8 @@ const FormulaDetailModal: React.FC<Props> = ({ isOpen, formula, onClose }) => {
               {!costo.esParcial && costo.costoPorPorcion != null && formula.porcion > 0 && (
                 <p className="text-sm text-gray-700">Por kilo: ARS {(costo.costoPorPorcion * 1000 / formula.porcion).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/kg</p>
               )}
-              <p className="text-xs text-gray-600">Suma de los aportes de todos los insumos. No incluye envase, mano de obra ni margen de venta.</p>
-              {costo.esParcial && (
+              <p className="text-xs text-gray-600">Suma de los aportes según el precio de referencia de cada insumo. No incluye envase, mano de obra ni margen de venta.</p>
+              {costo.esParcial && (costo.insumosSinPrecio.length > 0 || !costo.detalle.length) && (
                 <p className="text-xs text-amber-600">{costo.insumosSinPrecio.length > 0 ? `Sin precio en ARS disponible: ${costo.insumosSinPrecio.join(', ')}` : 'La fórmula no tiene insumos.'}</p>
               )}
             </div>
@@ -118,12 +119,12 @@ const FormulaDetailModal: React.FC<Props> = ({ isOpen, formula, onClose }) => {
                         </span>
                         <span className="text-gray-600"> – {fi.cantidadInsumo}g</span>
                         {d && d.precioPorKg != null && (
-                          <span className="ml-2 text-xs text-gray-400">
-                            (${d.precioPorKg.toLocaleString('es-AR')}/kg → ${d.costoAporte!.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                          <span className="ml-2 text-xs text-gray-600">
+                            {d.proveedor?.nombre} (ARS {d.precioPorKg.toLocaleString('es-AR')}/kg → ARS {d.costoAporte!.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                           </span>
                         )}
                         {d && d.precioPorKg == null && (
-                          <span className="ml-2 text-xs text-amber-500">sin precio</span>
+                          <span className="ml-2 text-xs text-amber-500">sin referencia o cotización disponible</span>
                         )}
                       </span>
                     </li>

@@ -1,3 +1,4 @@
+import InsumosRequeridosTable from './detail/InsumosRequeridosTable';
 import React, { useEffect, useState } from "react";
 import type { Pedido } from "../types/pedido.types";
 import ProductInfoCard from "../../productos/components/ProductInfoCard";
@@ -53,15 +54,6 @@ const PedidoDetailModal: React.FC<Props> = ({
   // This modal focuses on displaying pedido details only.
 
   const insumos = computeInsumosRequeridos(pedido, productoDetalle);
-
-  const formatQty = (v: number | string | undefined | null) => {
-    if (v === undefined || v === null || v === "") return "-";
-    const n = Number(v);
-    if (Number.isNaN(n)) return String(v);
-    if (Number.isInteger(n)) return String(n);
-    // show up to 4 decimals, trim trailing zeros
-    return Number(n.toFixed(4)).toString();
-  };
 
   // estado badge ahora reutiliza PedidoEstadoCell
 
@@ -199,31 +191,7 @@ const PedidoDetailModal: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="bg-white border rounded p-4">
-          <h3 className="font-semibold mb-2">Insumos Requeridos</h3>
-          {insumos.length === 0 ? (
-            <div className="text-sm text-gray-500">
-              Composición no disponible. Verificá la fórmula antes de elaborar.
-            </div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-gray-500">
-                <tr>
-                  <th>Insumo</th>
-                  <th className="text-right">Cantidad (g)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {insumos.map((i) => (
-                  <tr key={i.nombre} className="border-t">
-                    <td className="py-2">{i.nombre}</td>
-                    <td className="py-2 text-right">{formatQty(i.cantidad)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <InsumosRequeridosTable insumos={insumos} estimacion={pedido.estimacion} />
 
         <div className="bg-white border rounded p-4">
           <h3 className="font-semibold mb-2">Historial de estados</h3>

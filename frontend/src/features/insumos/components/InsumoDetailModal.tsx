@@ -24,7 +24,7 @@ export default function InsumoDetailModal({ insumo, onClose }: { insumo: Insumo 
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [insumo, canReadPrice]);
-  const vigente = precios.find(p => p.activo);
+  const vigente = precios.find(p => p.activo && p.esReferencia);
   const fmt = (value: number, unit: string) => Number.isFinite(value) ? `${value.toLocaleString('es-AR', { maximumFractionDigits: 4 })} ${unit}` : 'No disponible';
   const rows = insumo ? [
     ['Energía', fmt(insumo.cal_100g, 'kcal')],

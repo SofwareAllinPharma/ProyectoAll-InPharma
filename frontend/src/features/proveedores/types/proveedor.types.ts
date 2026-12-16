@@ -25,6 +25,7 @@ export interface ProveedorDetalle extends Proveedor {
     idInsumo: number;
     precioPorKg: number;
     activo: boolean;
+    esReferencia: boolean;
     fechaDesde: string;
     fechaHasta: string | null;
     observacion: string | null;

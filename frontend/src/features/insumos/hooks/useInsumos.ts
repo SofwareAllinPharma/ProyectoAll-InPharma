@@ -1,3 +1,4 @@
+import { mensajeError } from '../components/precio/precioForm';
 import { useEffect, useState } from 'react';
 import { useToast } from '../../../components/ui/toast/ToastContext';
 import type { Insumo, CreateInsumoDto } from '../types/insumo.types';
@@ -32,12 +33,13 @@ export function useInsumos() {
     }
   };
 
-  const handleEditFromTable = (insumo: Insumo) => { setSelectedInsumo(insumo); setFormModalOpen(true); };
+  const handleEditFromTable = (insumo: Insumo) => { setError(null); setSelectedInsumo(insumo); setFormModalOpen(true); };
   const handleDeleteFromTable = (insumo: Insumo) => { setSelectedInsumo(insumo); setDeleteModalOpen(true); };
-  const handleCreateNew = () => { setSelectedInsumo(null); setFormModalOpen(true); };
+  const handleCreateNew = () => { setError(null); setSelectedInsumo(null); setFormModalOpen(true); };
 
   const handleFormSave = async (insumoData: CreateInsumoDto) => {
     try {
+      setError(null);
       setFormLoading(true);
       if (selectedInsumo) await InsumoService.updateInsumo(selectedInsumo.id, insumoData);
       else await InsumoService.createInsumo(insumoData);
@@ -46,7 +48,7 @@ export function useInsumos() {
       else show({ message: 'Insumo creado correctamente', type: 'success' });
       setFormModalOpen(false); setSelectedInsumo(null); await loadInsumos();
     } catch (err) {
-      setError(`Error al ${selectedInsumo ? 'actualizar' : 'crear'} el insumo. Por favor, intente nuevamente.`);
+      setError(mensajeError(err, 'No se pudo confirmar el guardado. Revisá el catálogo antes de reintentar.'));
       console.error('Error saving insumo:', err);
     } finally { setFormLoading(false); }
   };
@@ -63,7 +65,7 @@ export function useInsumos() {
     } finally { setFormLoading(false); }
   };
 
-  const closeAllModals = () => { setFormModalOpen(false); setDeleteModalOpen(false); setSelectedInsumo(null); };
+  const closeAllModals = () => { setError(null); setFormModalOpen(false); setDeleteModalOpen(false); setSelectedInsumo(null); };
   const dismissError = () => setError(null);
 
   return {

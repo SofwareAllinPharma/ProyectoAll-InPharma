@@ -1,8 +1,8 @@
 # Manual de usuario de All-In-Pharma
 
-Edición del 10 de noviembre de 2026 · Administración, fábrica y punto de venta.
+Edición del 16 de diciembre de 2026 · Administración, fábrica y punto de venta.
 
-La aplicación organiza el catálogo, las órdenes de producción y el stock de productos terminados. Este manual describe la versión revisada localmente. Los pasos marcados **Versión actualizada** requieren que esa función esté disponible en tu instalación. Esta edición incluye referencias en dólares y su equivalente en pesos. [Estado del despliegue](../entregas/2026-11-09-estado-desplegado.md).
+Edición de prueba local. Confirmá con Administración qué versión está disponible en tu instalación.
 
 ## Índice
 
@@ -80,18 +80,20 @@ Estas acciones corresponden a administración de fábrica o de sistema.
 
 Que un insumo figure en esta ficha significa que tiene un precio asociado a ese proveedor. No indica que se haya realizado una compra ni que el proveedor tenga mercadería disponible.
 
-Desde el menú de la fila podés editar los datos de contacto e identificación o solicitar la baja. Si el proveedor tiene precios vigentes, cargá primero las referencias de reemplazo que correspondan. Las anteriores siguen en el historial.
+Desde el menú de la fila podés editar los datos de contacto e identificación o solicitar la baja. Para darlo de baja, cambiá primero las referencias que quieras conservar y finalizá la vigencia de sus precios. El historial se mantiene.
 
-### Precio de referencia de un insumo
+### Crear el insumo con su primer precio
 
-1. Entrá a **Insumos**, buscá el insumo y abrí **Editar**.
-2. Elegí **Cargar precio** o **Actualizar precio**.
-3. Seleccioná el proveedor.
-4. Ingresá el importe **en dólares por kilogramo (USD/kg)**, mayor que cero. Si la cotización viene por bolsa u otra presentación, verificá su equivalente por kilogramo antes de cargarla.
-5. Agregá una observación si corresponde y guardá.
-6. Comprobá el nuevo precio y el proveedor en la ficha.
+En **Insumos**, abrí el alta y completá la ficha nutricional. Marcá **Cargar precio inicial y usarlo como referencia**. Elegí el proveedor o usá **Nuevo proveedor** y guardá su ficha. Ingresá el precio positivo en USD/kg y confirmá el insumo. El proveedor creado queda disponible aunque canceles el insumo. El insumo y su precio inicial se guardan juntos. Si perdés la conexión, buscá el nombre antes de reintentar.
 
-Hay **un único precio de referencia vigente por insumo**. Cargar otro reemplaza al anterior, incluso cuando cambia el proveedor. El anterior queda en el historial y no se borra. Para corregir un importe, cargá uno nuevo.
+### Comparar precios y elegir la referencia
+
+1. Abrí **Precios de insumos**. Filtrá por insumo, proveedor y vigencia. Consultá la fecha, la moneda y el equivalente antes de comparar.
+2. Elegí **Cargar precio**, seleccioná insumo y proveedor e ingresá USD/kg. Para una bolsa dividí su importe por los kilos que contiene.
+3. Marcá la referencia para el primer precio. Para sumar una alternativa sin modificar los costos, dejá la opción desmarcada. Guardá y verificá la fila.
+4. Para cambiar de proveedor de referencia, elegí **Usar como referencia** y confirmá. Revisá el nuevo costo en Fórmulas y Productos.
+
+Puede haber varios proveedores vigentes. Solo **uno** define los costos, aunque otro sea más barato. Al renovar un precio se conserva el anterior en el historial de ese proveedor. Si renovás la referencia, el nuevo importe pasa a costear. Para retirarla con alternativas vigentes, elegí otra primero. Si finalizás el único precio, el costo queda incompleto.
 
 La ficha muestra **USD/kg** y su equivalente en **ARS/kg** usando la **venta del dólar blue de DolarHoy**, con fecha y hora. El backend consulta al iniciar y cada hora. Si la publicación es anterior, aparece **Última disponible**. Si falta cotización, el equivalente queda sin calcular.
 
@@ -118,12 +120,20 @@ No compares dos valores sin comprobar su base. **No disponible** significa que f
 ## Crear y seguir una orden
 
 1. Desde **Pedidos → Órdenes de Producción**, Administración abre el formulario de alta y selecciona el producto.
-2. Indicá la cantidad a producir en gramos, paquetes o porciones según la unidad que uses. Revisá la conversión a las otras unidades y agregá observaciones si corresponde.
+2. Indicá la cantidad de paquetes enteros. Revisá la equivalencia en gramos y porciones y agregá observaciones si corresponde.
 3. Guardá y abrí el detalle para verificar el número, el estado y los insumos requeridos. Los filtros del listado ayudan a ubicar órdenes por estado.
 4. Usá **Tomar Pedido** cuando esté habilitado para iniciar la elaboración. Consultá el historial para ver los cambios y responsables.
 5. Si se suspende una orden todavía cancelable, usá **Cancelar Pedido** desde el menú habilitado. Antes de confirmar, verificá el número y el estado. Una orden ya elaborada requiere revisar el lote y el inventario con Administración.
 
 Las acciones dependen del estado, perfil y versión. Si una acción está ausente o el estado cambió, actualizá el detalle y verificá con Administración antes de crear otra orden.
+
+### Leer la estimación de materias primas
+
+Antes de confirmar, verificá gramos y kilos por ingrediente, aporte en pesos y total. La vista previa usa las referencias disponibles en ese momento. Al crear la orden se guardan la estimación, los proveedores, precios, fechas y la cotización utilizada. Revisá el detalle guardado si hubo cambios durante el alta.
+
+**Ejemplo de práctica.** Una porción de 40 g por 2,5 porciones da 100 g por envase. Cinco envases requieren 500 g (0,5 kg). Con una referencia ficticia de USD 4/kg y una venta simulada de ARS 1.000/USD, el aporte es ARS 2.000.
+
+La estimación no cambia al editar precios o declarar otra cantidad real elaborada. No mide el costo real del lote. Si falta un dato, el total queda incompleto. Una orden anterior sin estimación no tiene costo histórico recuperable. El detalle, PDF y Word usan los mismos datos guardados.
 
 ## Descargar la orden de producción
 
@@ -217,7 +227,7 @@ La condición se controla con la fecha y hora de vencimiento registradas en el l
 
 ## Productos con ingredientes propios y órdenes históricas
 
-**Versión actualizada.** Funciones verificadas en la versión local del 8 de noviembre.
+
 
 En Productos, elegí **Fórmula reutilizable** para usar una receta del catálogo o **Insumos del producto** para cargar ingredientes directamente. Indicá los gramos de cada insumo por porción y el peso del envase o sus porciones. Por ejemplo, 10 g + 30 g por porción y 2,5 porciones forman un envase de 100 g. La ficha calcula nutrición y costo con las mismas reglas en ambos casos. Un precio faltante deja el costo incompleto.
 

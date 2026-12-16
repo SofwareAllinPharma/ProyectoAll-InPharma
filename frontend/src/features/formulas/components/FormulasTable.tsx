@@ -194,7 +194,7 @@ export const FormulasTable: React.FC<FormulasTableProps> = ({
                 icon: TrashIcon,
                 onClick: () => onDelete?.(f),
               },
-            ]}
+            ].filter(item => item.key === "view" || (item.key === "edit" ? !!onEdit : item.key === "copy" ? !!onCopy : !!onDelete))}
           />
         );
       },

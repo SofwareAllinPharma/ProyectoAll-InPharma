@@ -1,7 +1,7 @@
 import { Document, Paragraph, Table, TableCell, TableRow, WidthType, TextRun, Packer, Header, Footer, PageNumber } from 'docx';
 import type { Pedido } from '../../types/pedido.types';
 import type { Producto } from '../../../productos/types/producto.types';
-import { buildOrdenExport, ESTADO_LABELS, formatOrdenDate, formatOrdenNumber as fmt } from '../../utils/ordenExport';
+import { formatCantidadOrden, formatCostoOrden, referenciaOrden, buildOrdenExport, ESTADO_LABELS, formatOrdenDate, formatOrdenNumber as fmt } from '../../utils/ordenExport';
 
 const paragraph = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold, size: 20 })], spacing: { after: 80 } });
 const title = (text: string) => new Paragraph({ children: [new TextRun({ text, bold: true, size: 26 })], spacing: { before: 220, after: 100 }, keepNext: true });
@@ -35,9 +35,10 @@ export function buildPedidoWord(pedido: Pedido, producto?: Producto | null) {
     paragraph('Valores de la composición indicada. Sodio conserva la unidad del sistema; no se convirtió a mg.'),
     title('Insumos requeridos (estimado)'),
     ...(data.insumos.length ? [table([
-      ['Insumo / identificación', 'g por porción', 'g para la orden'],
-      ...data.insumos.map(ins => [`#${ins.idInsumo} - ${ins.nombre}`, fmt(ins.gramosPorPorcion), fmt(ins.cantidad)]),
+      ['Insumo / identificación', 'g por porción', 'Cantidad orden', 'Aporte estimado'],
+      ...data.insumos.map(ins => [`#${ins.idInsumo} - ${ins.nombre} · ${referenciaOrden(ins.aporte)}`, fmt(ins.gramosPorPorcion), formatCantidadOrden(ins.cantidad), formatCostoOrden(ins.aporte?.aporteArs)]),
     ], true)] : [paragraph('Composición incompleta o no disponible; verificar la fórmula antes de elaborar.')]),
+    paragraph(data.resumen, true),
     title('Responsables'),
     table([
       ['Creador', pedido.mailUsuarioCreador], ['Técnico asignado', pedido.mailUsuarioCocinero ?? 'No registrado'],

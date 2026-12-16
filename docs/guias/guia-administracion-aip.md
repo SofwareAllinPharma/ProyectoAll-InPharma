@@ -1,6 +1,6 @@
 # Guía de administración de AIP
 
-Entrega de mejoras operativas · Actualizada el 10 de noviembre de 2026
+Entrega de mejoras operativas · Actualizada el 16 de diciembre de 2026
 
 Esta guía explica la configuración operativa y los controles que acompañan la entrega. Para tareas diarias de fábrica y venta, usar la [guía de usuario](guia-usuario-aip.md).
 
@@ -69,9 +69,9 @@ Contrastar unidades y valores con documentación confiable del insumo antes de c
 4. Revisar que figure en la ficha del insumo y en la del proveedor.
 5. Consultar una fórmula y un producto que usen ese insumo para comprobar el resultado.
 
-Hay una referencia vigente por insumo, no una cotización activa por cada proveedor. Reemplazar A por B cambia la referencia de costeo y conserva el registro anterior de A.
+En **Precios de insumos** cada proveedor conserva un precio vigente. Elegí una única referencia por insumo. Al pasar de A a B, A sigue vigente como alternativa. Renovar un importe archiva el anterior de ese proveedor. Las órdenes nuevas guardan su estimación al crearse. Las anteriores sin captura no se recalculan.
 
-La baja de un proveedor es lógica y no borra sus referencias históricas. Si tiene precios vigentes, primero reemplazarlos por la referencia válida que corresponda; no crear importes ficticios para permitir la baja.
+La baja de un proveedor es lógica y no borra sus referencias históricas. Si tiene precios vigentes, primero elegir otra referencia si corresponde y finalizar las vigencias de ese proveedor; no crear importes ficticios para permitir la baja.
 
 ### Conversión a pesos
 

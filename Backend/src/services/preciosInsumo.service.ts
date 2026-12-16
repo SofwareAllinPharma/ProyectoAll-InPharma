@@ -1,59 +1,91 @@
+import type { Prisma } from '@prisma/client';
 import { cotizacionParaPrecios, presentarPrecio } from './cotizacionBlue';
 import { prisma } from '../lib/prisma';
 
+export type NuevoPrecio = {
+  idProveedor: number;
+  precioPorKg: number;
+  moneda?: string;
+  observacion?: string;
+  esReferencia?: boolean;
+};
+
+async function bloquearInsumo(tx: Prisma.TransactionClient, id: number, permitirInactivo = false) {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Insumo inválido');
+  const [insumo] = await tx.$queryRaw<{ activo: boolean }[]>`SELECT "activo" FROM "INSUMOS" WHERE "id" = ${id} FOR UPDATE`;
+  if (!insumo || (!permitirInactivo && !insumo.activo)) throw new Error('Insumo no encontrado');
+}
+
+async function quitarReferencia(tx: Prisma.TransactionClient, idInsumo: number) {
+  await tx.precioInsumo.updateMany({
+    where: { idInsumo, esReferencia: true },
+    data: { esReferencia: false },
+  });
+}
+
+export async function guardarPrecio(tx: Prisma.TransactionClient, idInsumo: number, data: NuevoPrecio) {
+  const { moneda = 'ARS', idProveedor, precioPorKg, esReferencia = false } = data;
+  if (moneda !== 'ARS' && moneda !== 'USD') throw new Error('Moneda inválida');
+  if (typeof esReferencia !== 'boolean') throw new Error('Referencia inválida');
+  if (!Number.isFinite(precioPorKg) || precioPorKg <= 0) throw new Error('El precio debe ser mayor a 0');
+  if (!Number.isSafeInteger(idProveedor) || idProveedor <= 0) throw new Error('Proveedor inválido');
+
+  await bloquearInsumo(tx, idInsumo);
+  const proveedor = await tx.$queryRaw<{ id: number }[]>`SELECT "id" FROM "PROVEEDOR" WHERE "id" = ${idProveedor} AND "activo" FOR SHARE`;
+  if (!proveedor.length) throw new Error('Proveedor no encontrado');
+
+  const referencia = await tx.precioInsumo.findFirst({ where: { idInsumo, esReferencia: true } });
+  if (!referencia && !esReferencia) throw new Error('Marcá el primer precio como referencia para calcular costos.');
+
+  const ahora = new Date();
+  await tx.precioInsumo.updateMany({
+    where: { idInsumo, idProveedor, activo: true },
+    data: { activo: false, esReferencia: false, fechaHasta: ahora },
+  });
+  if (esReferencia && referencia && referencia.idProveedor !== idProveedor) await quitarReferencia(tx, idInsumo);
+
+  return tx.precioInsumo.create({
+    data: {
+      idInsumo, idProveedor, precioPorKg, moneda,
+      observacion: data.observacion?.trim() || null,
+      activo: true, fechaDesde: ahora,
+      esReferencia: esReferencia || referencia?.idProveedor === idProveedor,
+    },
+    include: { proveedor: true },
+  });
+}
+
 export class PreciosInsumoService {
-  async listByInsumo(idInsumo: number) {
-    const insumo = await prisma.insumo.findUnique({ where: { id: idInsumo } });
-    if (!insumo) throw new Error('Insumo no encontrado');
+  async listByInsumo(idInsumo?: number) {
+    if (idInsumo !== undefined && !await prisma.insumo.findUnique({ where: { id: idInsumo } })) {
+      throw new Error('Insumo no encontrado');
+    }
     const precios = await prisma.precioInsumo.findMany({
       where: { idInsumo },
-      include: { proveedor: true },
-      orderBy: [{ activo: 'desc' }, { fechaDesde: 'desc' }],
+      include: { proveedor: true, insumo: { select: { id: true, nombre: true, activo: true } } },
+      orderBy: [{ activo: 'desc' }, { fechaDesde: 'desc' }, { id: 'desc' }],
     });
     const blue = await cotizacionParaPrecios(precios);
     return precios.map(p => presentarPrecio(p, blue));
   }
 
-  async setNuevoPrecio(
-    idInsumo: number,
-    data: { idProveedor: number; precioPorKg: number; moneda?: string; observacion?: string }
-  ) {
-    const moneda = data.moneda ?? 'ARS';
-    if (moneda !== 'ARS' && moneda !== 'USD') throw new Error('Moneda inválida');
-    const insumo = await prisma.insumo.findUnique({ where: { id: idInsumo } });
-    if (!insumo || !insumo.activo) throw new Error('Insumo no encontrado');
+  async setNuevoPrecio(idInsumo: number, data: NuevoPrecio) {
+    return prisma.$transaction(tx => guardarPrecio(tx, idInsumo, data));
+  }
 
-    const proveedor = await prisma.proveedor.findUnique({ where: { id: data.idProveedor } });
-    if (!proveedor || !proveedor.activo) throw new Error('Proveedor no encontrado');
-
-    if (!Number.isFinite(data.precioPorKg) || data.precioPorKg <= 0) {
-      throw new Error('El precio debe ser mayor a 0');
-    }
-
-    return prisma.$transaction(async (tx) => {
-      // Serializa cambios del mismo insumo entre instancias del backend.
-      await tx.$queryRaw`SELECT "id" FROM "INSUMOS" WHERE "id" = ${idInsumo} FOR UPDATE`;
-      const ahora = new Date();
-
-      // Desactivar precio anterior si existe
-      await tx.precioInsumo.updateMany({
-        where: { idInsumo, activo: true },
-        data: { activo: false, fechaHasta: ahora },
-      });
-
-      // Crear nuevo precio activo
-      return tx.precioInsumo.create({
-        data: {
-          idInsumo,
-          idProveedor: data.idProveedor,
-          precioPorKg: data.precioPorKg,
-          moneda,
-          observacion: data.observacion?.trim() || null,
-          activo: true,
-          fechaDesde: ahora,
-        },
-        include: { proveedor: true },
-      });
+  async modificarVigente(idInsumo: number, id: number, accion: 'referencia' | 'cerrar') {
+    return prisma.$transaction(async tx => {
+      await bloquearInsumo(tx, idInsumo, true);
+      const precio = await tx.precioInsumo.findFirst({ where: { id, idInsumo, activo: true } });
+      if (!precio) throw new Error('El precio ya no está vigente para este insumo.');
+      if (accion === 'cerrar') {
+        if (precio.esReferencia && await tx.precioInsumo.findFirst({ where: { idInsumo, activo: true, NOT: { id } } })) {
+          throw new Error('Elegí otra referencia antes de cerrar este precio.');
+        }
+        return tx.precioInsumo.update({ where: { id }, data: { activo: false, esReferencia: false, fechaHasta: new Date() } });
+      }
+      await quitarReferencia(tx, idInsumo);
+      return tx.precioInsumo.update({ where: { id }, data: { esReferencia: true } });
     });
   }
 

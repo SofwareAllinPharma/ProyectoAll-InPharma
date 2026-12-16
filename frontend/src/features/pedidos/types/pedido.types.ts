@@ -25,7 +25,30 @@ export type ProductoMin = {
   } | null;
 };
 
+export type AporteOrden = {
+  idInsumo: number;
+  nombre: string;
+  gramosPorPorcion: number;
+  gramos: number;
+  aporteArs: number | null;
+  precioArsPorKg: number | null;
+  referencia: {
+    id: number;
+    proveedor: { id: number; nombre: string };
+    precioPorKg: number;
+    moneda: string;
+    fechaDesde: string;
+  } | null;
+};
+
+export type EstimacionOrden = {
+  detalle: AporteOrden[];
+  totalArs: number | null;
+  blue: { ventaArsPorUsd: number; publicadaEn: string; esDeHoy: boolean; fuente: string } | null;
+};
+
 export type Pedido = {
+  estimacion?: EstimacionOrden | null;
   productoSnapshot?: unknown;
   composicionCapturadaAt?: string | null;
   numPedido: number;

@@ -1,27 +1,25 @@
-// Los 3 depósitos de la fábrica, por rol operativo.
-// Si en el panel los nombraste distinto, cambiá SOLO estos strings.
+// Mismos nombres operativos que admite la API. Una coincidencia parcial
+// podría habilitar una venta desde un depósito distinto.
 export const DEPOSITO_ROLES = {
-  atras: "Fábrica-Atrás",     // entra lo recién elaborado
-  intermedio: "Intermedio",    // paso intermedio hacia ventas
-  estanteria: "Estantería",    // de acá sale el stock a la venta (egreso)
+  atras: "Depósito Atrás",
+  intermedio: "Depósito Intermedio",
+  estanteria: "Estantería",
 } as const;
+
+const anteriores = { atras: "Fábrica-Atrás", intermedio: "Intermedio", estanteria: "Estanteria" };
 
 export type DepositoRol = keyof typeof DEPOSITO_ROLES;
 
-function norm(s: string): string {
-  // Quita diacríticos (rango combining marks U+0300–U+036F)
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export function esEstanteria(nombre?: string) {
+  return nombre === DEPOSITO_ROLES.estanteria || nombre === anteriores.estanteria;
 }
 
-// Resuelve un depósito por rol, tolerante a acentos/mayúsculas.
-// Primero match exacto; si no, por inclusión (ej: "Estantería Ventas").
-export function findDepositoByRole<T extends { nombre: string }>(
+export function findDepositoByRole<T extends { nombre: string; estado?: boolean }>(
   depositos: T[],
   rol: DepositoRol
 ): T | undefined {
-  const target = norm(DEPOSITO_ROLES[rol]);
-  return (
-    depositos.find((d) => norm(d.nombre) === target) ??
-    depositos.find((d) => norm(d.nombre).includes(target))
+  const activos = depositos.filter(d =>
+    d.estado !== false && (d.nombre === DEPOSITO_ROLES[rol] || d.nombre === anteriores[rol])
   );
+  return activos.length === 1 ? activos[0] : undefined;
 }

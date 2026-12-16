@@ -24,6 +24,7 @@ export default function CostoProductoCell({ idProducto }: Props) {
   if (loading) return <span className="text-gray-300 text-xs">…</span>;
   if (!costo) return <span className="text-red-700 text-xs">No se pudo consultar</span>;
 
+  if (costo.faltaCotizacionBlue) return <span className="text-amber-800 text-xs">Costo incompleto · Sin cotización blue</span>;
   const fmt = (n: number) =>
     n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
