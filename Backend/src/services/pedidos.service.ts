@@ -1,3 +1,4 @@
+import { depositoOperativo } from './depositosOperativos';
 import { cotizarOrden } from './estimacionOrden';
 import { prisma } from "../lib/prisma";
 import { PedidosRepository } from "../repositories/pedidos.repository";
@@ -224,9 +225,9 @@ export class PedidosService {
     if (!elaborador?.trim() || !depositador?.trim() || elaborador.trim().toLowerCase() === depositador.trim().toLowerCase()) {
       throw new Error("Indicá elaborador y depositador diferentes");
     }
-    const dep = await prisma.deposito.findFirst({ where: { nombre: "Fábrica-Atrás", estado: true } });
-    if (!dep) throw new Error("No se encontró el depósito activo Fábrica-Atrás");
-    if (opts.idDepositoDestino != null && opts.idDepositoDestino !== dep.id) throw new Error("La elaboración ingresa en Fábrica-Atrás");
+    const dep = await depositoOperativo('atras');
+    if (!dep) throw new Error("No se encontró el depósito activo Depósito Atrás");
+    if (opts.idDepositoDestino != null && opts.idDepositoDestino !== dep.id) throw new Error("La elaboración ingresa en Depósito Atrás");
 
     // Convertir cantidad real a gramos y porciones
     const producto = pedido.productoSnapshot != null

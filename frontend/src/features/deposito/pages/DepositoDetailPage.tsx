@@ -19,7 +19,7 @@ export default function DepositoDetailPage() {
   const prefix = useRoutePrefix();
   const { user } = useAuth();
   const { depositos } = useDepositos();
-  const isTecnico = user?.roles.includes('TECNICO');
+  const puedeAdministrar = user?.roles.some(rol => rol === 'ADMINSIS' || rol === 'ADMINFAB');
   const {
     dep,
     error,
@@ -69,11 +69,11 @@ export default function DepositoDetailPage() {
         noContainer={true}
         preTitle={<div><Link to={`${prefix}/depositos`} className="text-[#7C6A55] hover:underline text-sm">← Volver a todos los depósitos</Link></div>}
         extraActions={
-          !isTecnico ? (
+          user?.roles.some(rol => ['ADMINSIS', 'ADMINFAB', 'TECNICO', 'ENCPTOVENTA'].includes(rol)) ? (
             <>
               <div className="flex items-center space-x-2">
                 <Button variant="outline" title="Registrar Traslado" icon={<FaTruck size={16} className="text-[#7C6A55]" />} onClick={() => setShowTrasladoModal(true)}>Registrar Traslado</Button>
-                <Button variant="solid" title="Crear Orden de Producción" icon={<FaPlus size={16} />} onClick={() => navigate(`${prefix}/pedidos`, { state: { openCreate: true } })}>Crear Orden</Button>
+                {puedeAdministrar && <Button variant="solid" title="Crear Orden de Producción" icon={<FaPlus size={16} />} onClick={() => navigate(`${prefix}/pedidos`, { state: { openCreate: true } })}>Crear Orden</Button>}
               </div>
             </>
           ) : undefined

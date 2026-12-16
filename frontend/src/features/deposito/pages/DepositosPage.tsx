@@ -18,7 +18,7 @@ export default function DepositosPage() {
   const navigate = useNavigate();
   const prefix = useRoutePrefix();
   const { user } = useAuth();
-  const isTecnico = user?.roles.includes('TECNICO');
+  const puedeAdministrar = user?.roles.some(rol => rol === 'ADMINSIS' || rol === 'ADMINFAB');
   const [stockRefreshKey, setStockRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState<'stock' | 'movimientos'>('stock');
 
@@ -44,10 +44,10 @@ export default function DepositosPage() {
   subtitle="Gestión de depósitos y su stock"
         loading={loading}
         noContainer={true}
-        onCreate={!isTecnico ? () => setOpenCreate(true) : undefined}
+        onCreate={puedeAdministrar ? () => setOpenCreate(true) : undefined}
         createLabel="Registrar Depósito"
         extraActions={
-          !isTecnico ? (
+          puedeAdministrar ? (
             <DepositosToolbar 
               onShowTraslado={() => setShowTrasladoModal(true)} 
               onShowPedido={() => navigate(`${prefix}/pedidos`, { state: { openCreate: true } })} 
