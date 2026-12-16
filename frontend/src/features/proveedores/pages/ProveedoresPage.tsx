@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useRoutePrefix } from '../../../hooks/useRoutePrefix';
 import PageShell from '../../../components/PageShell';
 import { ProveedorService } from '../services/proveedor.service';
 import type { Proveedor, CreateProveedorDto } from '../types/proveedor.types';
@@ -9,6 +11,7 @@ import ProveedorDetailModal from '../components/ProveedorDetailModal';
 import { useGlobalSnack } from '../../../components/ui/overlay/GlobalSnackContext';
 
 export default function ProveedoresPage() {
+  const prefix = useRoutePrefix();
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +133,7 @@ export default function ProveedoresPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex gap-2 justify-end">
+                      {canManage && <Link className="self-center px-2 text-xs text-[#5d5448] underline" to={`${prefix}/precios?proveedor=${p.id}`}>Precios</Link>}
                       {canManage && <button type="button" onClick={() => setViewing(p)} className="px-3 py-1 text-xs font-medium text-[#5d5448] underline">Ver ficha</button>}
                       {canManage && <button
                         onClick={() => { setSelected(p); setFormOpen(true); }}

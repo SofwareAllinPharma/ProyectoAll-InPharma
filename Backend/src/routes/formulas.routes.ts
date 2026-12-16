@@ -11,8 +11,7 @@ router.use(requireAuth);
 
 router.get("/", 
     requireRoles(ROLE_CODES.ADMINSIS,ROLE_CODES.ADMINFAB,ROLE_CODES.TECNICO),controller.list);
-router.get("/:id/costo",
-    requireRoles(ROLE_CODES.ADMINSIS,ROLE_CODES.ADMINFAB,ROLE_CODES.TECNICO),controller.costo);
+router.get("/:id/costo", controller.costo);
 router.get("/:id",
     requireRoles(ROLE_CODES.ADMINSIS,ROLE_CODES.ADMINFAB,ROLE_CODES.TECNICO),controller.detail);
 router.post("/", 

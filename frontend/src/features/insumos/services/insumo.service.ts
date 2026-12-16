@@ -1,5 +1,5 @@
 import { api } from '../../../lib/api';
-import type { Insumo, CreateInsumoDto, UpdateInsumoDto, PrecioInsumo } from '../types/insumo.types';
+import type { Insumo, CreateInsumoDto, UpdateInsumoDto, PrecioInsumo, NuevoPrecio } from '../types/insumo.types';
 
 export class InsumoService {
   static async getAllInsumos(): Promise<Insumo[]> {
@@ -56,13 +56,18 @@ export class InsumoService {
     return data;
   }
 
-  static async setNuevoPrecio(id: number, dto: { idProveedor: number; precioPorKg: number; moneda: 'USD'; observacion?: string }): Promise<PrecioInsumo> {
+  static async setNuevoPrecio(id: number, dto: NuevoPrecio): Promise<PrecioInsumo> {
     const { data } = await api.post(`/insumos/${id}/precios/usd`, dto);
     return data;
   }
 
-  static async deletePrecio(id: number, precioId: number): Promise<void> {
-    await api.delete(`/insumos/${id}/precios/${precioId}`);
+  static async listarPrecios(): Promise<(PrecioInsumo & { insumo: { id: number; nombre: string; activo: boolean } })[]> {
+    const { data } = await api.get('/insumos/precios');
+    return data;
+  }
+
+  static async cambiarPrecio(precio: PrecioInsumo, accion: 'referencia' | 'cerrar'): Promise<void> {
+    await api.put(`/insumos/${precio.idInsumo}/precios/${precio.id}/${accion}`);
   }
 
   static async searchInsumos(searchTerm: string): Promise<Insumo[]> {

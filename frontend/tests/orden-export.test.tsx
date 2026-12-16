@@ -93,3 +93,37 @@ test('orden registrada prioriza composición propia histórica y conserva aviso 
   assert.ok(buildOrdenExport(pedido, producto).descripcionComposicion.includes('sin copia histórica'));
   assert.ok(buildOrdenExport({ ...pedido, productoSnapshot: {} }, producto).advertencia);
 });
+
+test('detalle y exportaciones muestran costos capturados y avisan si falta historia', async () => {
+  const { default: Tabla } = await import('../src/features/pedidos/components/detail/InsumosRequeridosTable');
+  const fecha = '2026-11-01T14:00:00Z';
+  const estimacion = {
+    totalArs: 350.25,
+    blue: { ventaArsPorUsd: 1401, publicadaEn: fecha, esDeHoy: false, fuente: 'fixture' },
+    detalle: [{
+      idInsumo: 1, nombre: 'Materia registrada', gramos: 100, gramosPorPorcion: 40,
+      precioArsPorKg: 3502.5, aporteArs: 350.25,
+      referencia: { id: 7, proveedor: { id: 2, nombre: 'Proveedor sintético' }, precioPorKg: 2.5, moneda: 'USD', fechaDesde: fecha },
+    }],
+  };
+  const registrada = {
+    ...pedido, estimacion, composicionCapturadaAt: pedido.createdAt,
+    productoSnapshot: { ...producto, formula: {
+      id: 7, nombre: 'Fórmula sintética', porcion: 40, kcalorias: 120, kjuls: 502.08,
+      grasaTotal: 3, grasaSaturada: 1, grasaTrans: 0, proteinas: 4, carbohidratos: 20,
+      sodio: .01, fibra: 2, otros: 0, esProtegida: true, tipoComposicion: 'producto',
+      formulaInsumos: [{ id: 1, idFormula: 7, idInsumo: 1, cantidadInsumo: 40, insumo: { nombre: 'Materia registrada' } }],
+    } },
+  };
+  const datos = buildOrdenExport(registrada, producto);
+  const html = renderToStaticMarkup(<Tabla insumos={datos.insumos} estimacion={estimacion} />);
+  for (const texto of ['Proveedor sintético', '100 g / 0,1 kg', 'ARS 350,25', 'USD 2,5/kg', 'día anterior']) {
+    assert.ok(html.includes(texto), texto);
+  }
+  assert.match(buildOrdenExport(pedido, producto).resumen, /sin captura histórica/);
+  assert.match(buildOrdenExport({ ...registrada, estimacion: { ...estimacion, totalArs: null, blue: null } }, producto).resumen, /Total incompleto.*no disponible/);
+  const output = '/private/tmp/aip-orden-export';
+  await mkdir(output, { recursive: true });
+  await renderToFile(<PedidoDetailPdf pedido={registrada} producto={producto} />, `${output}/orden-costos.pdf`);
+  await writeFile(`${output}/orden-costos.docx`, await Packer.toBuffer(buildPedidoWord(registrada, producto)));
+});

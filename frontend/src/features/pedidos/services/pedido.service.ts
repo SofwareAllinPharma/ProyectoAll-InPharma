@@ -4,6 +4,7 @@ import { selectAssignedProfile } from '../../../utils/roles';
 import type {
   Pedido,
   CreatePedidoRequest,
+  EstimacionOrden,
   TomarPedidoRequest,
 } from "../types/pedido.types";
 
@@ -14,6 +15,11 @@ class PedidoServiceClass {
     if (data && Array.isArray(data.items)) return data.items as Pedido[];
     if (Array.isArray(data)) return data as Pedido[];
     return [] as Pedido[];
+  }
+
+  async estimar(idProducto: number, gramos: number): Promise<EstimacionOrden> {
+    const { data } = await api.get('/pedidos/estimacion', { params: { idProducto, gramos } });
+    return data;
   }
 
   async detail(id: number): Promise<Pedido> {

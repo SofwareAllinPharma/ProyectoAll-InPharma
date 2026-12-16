@@ -32,8 +32,8 @@ export async function actualizarBlue() {
   });
 }
 
-export async function ultimaBlue() {
-  const dato = await prisma.cotizacionBlue.findFirst({ orderBy: { publicadaEn: 'desc' } });
+export async function ultimaBlue(db: Pick<typeof prisma, 'cotizacionBlue'> = prisma) {
+  const dato = await db.cotizacionBlue.findFirst({ orderBy: { publicadaEn: 'desc' } });
   return dato ? { ...dato, fuente: FUENTE_BLUE, esDeHoy: fechaLocal.format(dato.publicadaEn) === fechaLocal.format(new Date()) } : null;
 }
 

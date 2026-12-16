@@ -1,5 +1,13 @@
+import { cotizarOrden } from '../services/estimacionOrden';
 import { bloquearCatalogoComposicion } from '../services/composicion';
 import { prisma } from "../lib/prisma";
+
+const perfilOrden = {
+  include: {
+    usuario: { select: { mail: true, persona: { select: { nombre: true, apellido: true } } } },
+    perfil: true,
+  },
+} as const;
 
 export class PedidosRepository {
   async list(pagina: number, pageSize: number) {
@@ -9,8 +17,8 @@ export class PedidosRepository {
         include: {
           producto: { include: { formula: true } },
           cambioActual: { include: { estado: true } },
-          creador: { include: { usuario: { include: { persona: true } }, perfil: true } },
-          cocinero: { include: { usuario: { include: { persona: true } }, perfil: true } },
+          creador: perfilOrden,
+          cocinero: perfilOrden,
         },
         orderBy: [{ estaAsignado: "asc" }, { createdAt: "asc" }],
         skip,
@@ -41,8 +49,8 @@ export class PedidosRepository {
           include: { estado: true },
           orderBy: { idCambioEstado: "asc" },
         },
-        creador: { include: { usuario: { include: { persona: true } }, perfil: true } },
-        cocinero: { include: { usuario: { include: { persona: true } }, perfil: true } },
+        creador: perfilOrden,
+        cocinero: perfilOrden,
       },
     });
   }
@@ -74,6 +82,7 @@ export class PedidosRepository {
       const pedido = await tx.pedido.create({
         data: {
           ...data,
+          estimacion: await cotizarOrden(tx, producto.formula.formulaInsumos, data.cantAProducir_gramos),
           productoSnapshot: JSON.parse(JSON.stringify(producto)),
           composicionCapturadaAt: new Date(),
         },

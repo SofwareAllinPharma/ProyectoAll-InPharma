@@ -16,6 +16,7 @@ export default function CostoFormulaCell({ idFormula }: { idFormula: number }) {
   }, [idFormula]);
   if (loading) return <span className="text-gray-500 text-xs">Calculando…</span>;
   if (error || !costo) return <span className="text-red-700 text-xs">No se pudo consultar</span>;
+  if (costo.faltaCotizacionBlue) return <span className="text-amber-800 text-xs">Costo incompleto · Sin cotización blue</span>;
   if (costo.esParcial || costo.costoPorPorcion == null) return <span className="text-amber-800 text-xs" title={costo.insumosSinPrecio.length ? `Sin precio en ARS disponible: ${costo.insumosSinPrecio.join(', ')}` : 'La fórmula no tiene insumos.'}>Costo incompleto</span>;
   return <span className="tabular-nums text-sm">
     ARS {costo.costoPorPorcion.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

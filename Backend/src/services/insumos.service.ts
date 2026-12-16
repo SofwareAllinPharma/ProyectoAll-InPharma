@@ -1,3 +1,4 @@
+import { guardarPrecio, type NuevoPrecio } from './preciosInsumo.service';
 import type { Prisma } from '@prisma/client';
 import { bloquearCatalogoComposicion } from './composicion';
 import { InsumosRepository } from "../repositories/insumos.repository";
@@ -17,20 +18,23 @@ export class InsumosService {
     return insumosRepository.findById(id);
   }
 
-  async create(data: CreateData) {
-    // VALIDACIÓN: Verificar si ya existe un insumo ACTIVO con el mismo nombre
-    const insumoExistente = await prisma.insumo.findFirst({
-      where: {
-        nombre: { equals: data.nombre, mode: "insensitive" }, // "insensitive" ignora mayúsculas/minúsculas
-        activo: true,
-      },
+  async create({ precioInicial, ...data }: CreateData & { precioInicial?: NuevoPrecio }) {
+    const nombre = data.nombre?.trim();
+    if (!nombre) throw new Error("El nombre del insumo es obligatorio.");
+    if ("precios" in data || "formulaInsumos" in data || "id" in data) throw new Error("Datos de insumo inválidos.");
+    return prisma.$transaction(async tx => {
+      await bloquearCatalogoComposicion(tx);
+      const existente = await tx.insumo.findFirst({
+        where: { nombre: { equals: nombre, mode: "insensitive" }, activo: true },
+      });
+      if (existente) throw new Error("Ya existe un insumo activo con este nombre.");
+      const insumo = await tx.insumo.create({ data: { ...data, nombre, activo: true } });
+      if (precioInicial !== undefined) {
+        if (!precioInicial || precioInicial.moneda !== 'USD') throw new Error("Indicá el precio inicial en USD/kg.");
+        await guardarPrecio(tx, insumo.id, precioInicial);
+      }
+      return insumo;
     });
-
-    if (insumoExistente) {
-      throw new Error("Ya existe un insumo activo con este nombre.");
-    }
-
-    return insumosRepository.create(data);
   }
 
   async update(id: number, data: UpdateData) {

@@ -8,6 +8,7 @@ import {
   FaWarehouse,
   FaBox,
   FaTruck,
+  FaTags,
 } from "react-icons/fa";
 
 export interface NavItemConfig {
@@ -22,6 +23,7 @@ export const ROLE_NAV_ITEMS: Record<string, NavItemConfig[]> = {
     { id: 'resumen', label: 'Resumen', to: '/adminsis', icon: <FaThLarge /> },
     { id: 'insumos', label: 'Insumos', to: '/adminsis/insumos', icon: <FaBoxOpen /> },
     { id: 'proveedores', label: 'Proveedores', to: '/adminsis/proveedores', icon: <FaTruck /> },
+    { id: 'precios', label: 'Precios de insumos', to: '/adminsis/precios', icon: <FaTags /> },
     { id: 'formulas', label: 'Fórmulas', to: '/adminsis/formulas', icon: <FaFlask /> },
     { id: 'productos', label: 'Productos', to: '/adminsis/productos', icon: <FaBox /> },
     { id: 'pedidos', label: 'Pedidos', to: '/adminsis/pedidos', icon: <FaClipboardList /> },
@@ -32,6 +34,7 @@ export const ROLE_NAV_ITEMS: Record<string, NavItemConfig[]> = {
     { id: 'resumen', label: 'Resumen', to: '/adminfab', icon: <FaThLarge /> },
     { id: 'insumos', label: 'Insumos', to: '/adminfab/insumos', icon: <FaBoxOpen /> },
     { id: 'proveedores', label: 'Proveedores', to: '/adminfab/proveedores', icon: <FaTruck /> },
+    { id: 'precios', label: 'Precios de insumos', to: '/adminfab/precios', icon: <FaTags /> },
     { id: 'formulas', label: 'Fórmulas', to: '/adminfab/formulas', icon: <FaFlask /> },
     { id: 'productos', label: 'Productos', to: '/adminfab/productos', icon: <FaBox /> },
     { id: 'pedidos', label: 'Pedidos', to: '/adminfab/pedidos', icon: <FaClipboardList /> },

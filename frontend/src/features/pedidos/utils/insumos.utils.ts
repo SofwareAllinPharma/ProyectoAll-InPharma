@@ -1,4 +1,4 @@
-import type { Pedido } from "../types/pedido.types";
+import type { Pedido, AporteOrden, EstimacionOrden } from "../types/pedido.types";
 import type { Producto } from "../../productos/types/producto.types";
 
 import { productoParaOrden } from './productoOrden';
@@ -14,6 +14,17 @@ export interface InsumoRequerido {
   gramosPorPorcion?: number;
   nombre: string;
   cantidad: number;
+  aporte?: AporteOrden;
+}
+
+export function insumosEstimados(estimacion: EstimacionOrden): InsumoRequerido[] {
+  return estimacion.detalle.map(aporte => ({
+    idInsumo: aporte.idInsumo,
+    nombre: aporte.nombre,
+    cantidad: aporte.gramos,
+    gramosPorPorcion: aporte.gramosPorPorcion,
+    aporte,
+  }));
 }
 
 export function computeInsumosRequeridos(
@@ -21,6 +32,8 @@ export function computeInsumosRequeridos(
   productoDetalle: Producto | null
 ): InsumoRequerido[] {
   if (!pedido || !Number.isFinite(pedido.cantAProducir_gramos) || pedido.cantAProducir_gramos <= 0) return [];
+
+  if (pedido.estimacion) return insumosEstimados(pedido.estimacion);
 
   const prod = productoParaOrden(pedido, productoDetalle) as unknown as {
     formula?: { insumos?: FormulaInsumo[] };

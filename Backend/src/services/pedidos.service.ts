@@ -1,3 +1,4 @@
+import { cotizarOrden } from './estimacionOrden';
 import { prisma } from "../lib/prisma";
 import { PedidosRepository } from "../repositories/pedidos.repository";
 import { LotesService } from "./lotes.service";
@@ -95,6 +96,20 @@ export class PedidosService {
       cantAProducir_paquetes: pqt!,
       cantAProducir_porciones: por!,
     };
+  }
+
+  async estimacion(idProducto: number, gramos: number) {
+    if (!Number.isSafeInteger(idProducto) || idProducto <= 0 || !Number.isFinite(gramos) || gramos <= 0) {
+      throw new Error('Producto o cantidad inválidos');
+    }
+    const producto = await prisma.producto.findUnique({
+      where: { idProducto, estaActivo: true, formula: { activo: true } },
+      select: { formula: { select: { formulaInsumos: {
+        select: { idInsumo: true, cantidadInsumo: true, insumo: { select: { nombre: true } } },
+      } } } },
+    });
+    if (!producto) throw new Error('Producto no disponible');
+    return cotizarOrden(prisma, producto.formula.formulaInsumos, gramos);
   }
 
   async create(dto: {

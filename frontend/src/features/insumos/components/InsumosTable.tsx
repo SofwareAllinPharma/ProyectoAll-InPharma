@@ -32,6 +32,8 @@ const TrashIcon = (
     />
   </svg>
 );
+import { Link } from 'react-router-dom';
+import { useRoutePrefix } from '../../../hooks/useRoutePrefix';
 import DataTable from "../../../components/ui/DataTable";
 import type { Column } from "../../../components/ui/DataTable";
 
@@ -52,6 +54,7 @@ export default function InsumosTable({
   onDelete,
   searchTerm,
 }: InsumosTableProps) {
+  const prefix = useRoutePrefix();
   const [filteredInsumos, setFilteredInsumos] = useState<Insumo[]>([]);
 
   useEffect(() => {
@@ -72,7 +75,7 @@ export default function InsumosTable({
       title: "Nombre",
       width: "25%",
       render: (r) => (
-        <div className="text-sm font-medium whitespace-normal">{r.nombre}</div>
+        <div className="text-sm font-medium whitespace-normal">{r.nombre}{canManage && <Link className="block text-xs text-[#5d5448] underline" to={`${prefix}/precios?insumo=${r.id}`}>Precios</Link>}</div>
       ),
     },
     {

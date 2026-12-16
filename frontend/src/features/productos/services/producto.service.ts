@@ -93,6 +93,7 @@ export interface CostoProducto {
   nombreComercial: string;
   cantPorcionesAportadas: number;
   cotizacionBlue?: CotizacionBlue | null;
+  faltaCotizacionBlue?: boolean;
   costoPorPorcion: number | null;
   costoPorPaquete: number | null;
   esParcial: boolean;

@@ -1,3 +1,4 @@
+import { esEstanteria } from '../depositosConfig';
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/ui/modales/Modal';
 import SearchSelect from '../../../components/ui/SearchSelect';
@@ -43,7 +44,7 @@ export default function TrasladoCajasModal({ isOpen, depositos, onClose, onDone 
   }, [isOpen, origen]);
 
   const prodSel = stockOrigen.find((p) => p.idProducto === idProducto);
-  const haciaVenta = ['Estantería', 'Estanteria'].includes(depositos.find(d => d.id === destino)?.nombre ?? '');
+  const haciaVenta = esEstanteria(depositos.find(d => d.id === destino)?.nombre ?? '');
   const cajasDisponibles = (haciaVenta ? prodSel?.cajasVigentes : prodSel?.totalCajas) ?? 0;
 
   const handleSubmit = async () => {
@@ -90,7 +91,7 @@ export default function TrasladoCajasModal({ isOpen, depositos, onClose, onDone 
       <div className="p-6 flex-1 overflow-auto min-h-0 space-y-4">
         <p className="text-xs text-gray-600">Los lotes vencidos pueden moverse entre depósitos, pero no ingresar a Estantería de venta.</p>
         <div className="grid grid-cols-2 gap-3">
-          <div>
+        <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Origen <span className="text-red-500">*</span></label>
             <select className={selectCls} value={origen} onChange={(e) => { setOrigen(e.target.value ? Number(e.target.value) : ''); setError(''); }}>
               <option value="">Seleccionar…</option>

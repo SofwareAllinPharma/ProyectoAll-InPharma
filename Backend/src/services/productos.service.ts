@@ -115,7 +115,7 @@ export class ProductosService {
                 insumo: {
                   include: {
                     precios: {
-                      where: { activo: true },
+                      where: { activo: true, esReferencia: true },
                       take: 1,
                       include: { proveedor: true },
                     },
@@ -131,6 +131,7 @@ export class ProductosService {
     if (!producto || !producto.estaActivo) throw new Error('Producto no encontrado');
     if (!producto.formula) throw new Error('El producto no tiene fórmula asociada');
 
+    let faltaCotizacionBlue = false;
     const insumosSinPrecio: string[] = [];
     let costoPorPorcion = 0;
 
@@ -141,12 +142,13 @@ export class ProductosService {
       const precioPorKg = precioEnArs(precioActivo, blue);
 
       if (precioPorKg === null) {
-        insumosSinPrecio.push(fi.insumo.nombre);
+        if (precioActivo?.moneda === 'USD' && !blue) faltaCotizacionBlue = true;
+        else insumosSinPrecio.push(fi.insumo.nombre);
         return {
           insumo: fi.insumo.nombre,
           gramos,
           precioPorKg: null,
-          proveedor: null,
+          proveedor: precioActivo?.proveedor ? { id: precioActivo.proveedor.id, nombre: precioActivo.proveedor.nombre } : null,
           costoAporte: null,
         };
       }
@@ -166,13 +168,14 @@ export class ProductosService {
     });
 
     const costoPorPaquete = costoPorPorcion * producto.cantPorcionesAportadas;
-    const esParcial = insumosSinPrecio.length > 0 || detalle.length === 0;
+    const esParcial = faltaCotizacionBlue || insumosSinPrecio.length > 0 || detalle.length === 0;
 
     return {
       idProducto: producto.idProducto,
       nombreComercial: producto.nombreComercial,
       cantPorcionesAportadas: producto.cantPorcionesAportadas,
       cotizacionBlue: blue,
+      faltaCotizacionBlue,
       costoPorPorcion: esParcial ? null : Math.round(costoPorPorcion * 100) / 100,
       costoPorPaquete: esParcial ? null : Math.round(costoPorPaquete * 100) / 100,
       esParcial,

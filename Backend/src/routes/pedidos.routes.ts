@@ -9,6 +9,7 @@ const controller = new PedidosController();
 router.use(requireAuth);
 
 router.get("/", controller.list);
+router.get("/estimacion", controller.estimacion);
 router.get("/:id", controller.detail);
 router.post("/",
     requireRoles(ROLE_CODES.ADMINSIS,ROLE_CODES.ADMINFAB),controller.create);

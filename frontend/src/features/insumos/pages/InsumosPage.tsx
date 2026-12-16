@@ -2,25 +2,18 @@ import { useState } from 'react';
 import { useAuth } from '../../../lib/auth';
 import InsumoDetailModal from '../components/InsumoDetailModal';
 import type { Insumo } from '../types/insumo.types';
-import { useToast } from '../../../components/ui/toast/ToastContext';
 import { useInsumos } from '../hooks/useInsumos';
 import InsumosTable from '../components/InsumosTable';
 import SearchBar from '../components/SearchBar';
 import InsumoFormModal from '../components/form/InsumoFormModal';
 import DeleteConfirmModal from '../components/form/DeleteConfirmModal';
-import PrecioInsumoModal from '../components/precio/PrecioInsumoModal';
 import PageShell from '../../../components/PageShell';
 import TipBox from '../../../components/ui/TipBox';
-import { useGlobalSnack } from '../../../components/ui/overlay/GlobalSnackContext';
 
 export default function InsumosPage() {
-  useToast();
   const { isAdminSis, isAdminFab } = useAuth();
   const canManage = isAdminSis || isAdminFab;
   const [viewing, setViewing] = useState<Insumo | null>(null);
-  const { show } = useGlobalSnack();
-  const [precioModalOpen, setPrecioModalOpen] = useState(false);
-  const [priceRefreshKey, setPriceRefreshKey] = useState(0);
 
   const {
     insumos, searchTerm, setSearchTerm, loading, error, formModalOpen, deleteModalOpen,
@@ -36,7 +29,7 @@ export default function InsumosPage() {
       onCreate={canManage ? handleCreateNew : undefined}
       createLabel="Agregar Insumo"
       loading={loading}
-      error={error}
+      error={formModalOpen ? null : error}
       onDismissError={dismissError}
       noContainer={true}
       searchNode={(
@@ -58,8 +51,7 @@ export default function InsumosPage() {
             onSave={handleFormSave}
             onCancel={closeAllModals}
             loading={formLoading}
-            onSetPrecio={selectedInsumo ? () => setPrecioModalOpen(true) : undefined}
-            priceRefreshKey={priceRefreshKey}
+            error={error}
           />
 
           <DeleteConfirmModal
@@ -69,20 +61,6 @@ export default function InsumosPage() {
             onCancel={closeAllModals}
             loading={formLoading}
           />
-
-          {selectedInsumo && (
-            <PrecioInsumoModal
-              open={precioModalOpen}
-              insumoId={selectedInsumo.id}
-              insumoNombre={selectedInsumo.nombre}
-              onSaved={() => {
-                setPrecioModalOpen(false);
-                setPriceRefreshKey(k => k + 1);
-                show({ message: 'Precio actualizado', type: 'success' });
-              }}
-              onCancel={() => setPrecioModalOpen(false)}
-            />
-          )}
         </>
       )}
     >

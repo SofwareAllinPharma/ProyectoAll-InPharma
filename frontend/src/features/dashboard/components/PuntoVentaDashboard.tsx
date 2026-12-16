@@ -18,8 +18,8 @@ export default function PuntoVentaDashboard() {
   const [salidaOpen, setSalidaOpen] = useState(false);
 
   // Resolución por nombre (ver depositosConfig.ts). undefined si aún no fue creado.
-  const estanteria = useMemo(() => findDepositoByRole(depositos, 'estanteria'), [depositos]);
-  const atras = useMemo(() => findDepositoByRole(depositos, 'atras'), [depositos]);
+  const estanteria = useMemo(() => findDepositoByRole(depositos.filter(d => d.estado !== false), 'estanteria'), [depositos]);
+  const atras = useMemo(() => findDepositoByRole(depositos.filter(d => d.estado !== false), 'atras'), [depositos]);
 
   useEffect(() => {
     // Espera a tener la lista de depósitos para resolver por nombre.

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 const destino = new URL(process.env.AIP_TEST_DATABASE_URL ?? 'postgresql://invalid/invalid');
 assert.equal(destino.hostname, '127.0.0.1');
 assert.equal(destino.port, '55447');
-assert.equal(destino.pathname, '/aip_entrega_test');
+assert.ok(['/aip_entrega_test', '/aip_orden_test'].includes(destino.pathname));
 process.env.DATABASE_URL = destino.toString();
 process.env.JWT_SECRET = randomBytes(32).toString('hex');
 process.env.N8N_STOCK_WEBHOOK_URL = '';
@@ -67,6 +67,26 @@ test('consolidación sobre PostgreSQL: composición propia, pertenencia e histor
       assert.equal(await prisma.formula.count({ where: { tipoComposicion: 'producto' } }), cantidad);
     });
     await prisma.estadoPedido.upsert({ where: { nombre: 'Creado' }, create: { nombre: 'Creado' }, update: {} });
+    const proveedor = await prisma.proveedor.create({ data: { nombre: 'Proveedor de prueba' } });
+    const otro = await prisma.proveedor.create({ data: { nombre: 'Oferta más barata' } });
+    const precio = await prisma.precioInsumo.create({ data: {
+      idInsumo: insumos[0].id, idProveedor: proveedor.id, moneda: 'ARS', precioPorKg: 2000, esReferencia: true,
+    } });
+    await prisma.precioInsumo.create({ data: { idInsumo: insumos[0].id, idProveedor: otro.id, precioPorKg: 1 } });
+    await t.test('una referencia faltante deja el total incompleto, sin elegir al más barato', async () => {
+      const incompleta = await pedidos.estimacion(producto.idProducto, 200);
+      assert.equal(incompleta.totalArs, null);
+      assert.equal(incompleta.detalle.find(d => d.idInsumo === precio.idInsumo)?.aporteArs, 100);
+    });
+    await prisma.precioInsumo.create({ data: {
+      idInsumo: insumos[1].id, idProveedor: proveedor.id, moneda: 'USD', precioPorKg: 2, esReferencia: true,
+    } });
+    const publicadaEn = new Date();
+    await prisma.cotizacionBlue.create({ data: { publicadaEn, ventaArsPorUsd: 1500 } });
+    const previa = await request(`/pedidos/estimacion?idProducto=${producto.idProducto}&gramos=200`);
+    assert.equal(previa.status, 200);
+    const estimacion = await previa.json() as Awaited<ReturnType<typeof pedidos.estimacion>>;
+    assert.equal(estimacion.totalArs, 550);
     const ordenResponse = await request('/pedidos', { idProducto: producto.idProducto, paquetes: 2, mailUsuarioCreador: 'ajeno@example.invalid', idPerfilCreador: venta.id });
     assert.equal(ordenResponse.status, 201);
     const orden = await ordenResponse.json() as { numPedido: number; productoSnapshot: unknown; idPerfilCreador: number; mailUsuarioCreador: string };
@@ -75,6 +95,32 @@ test('consolidación sobre PostgreSQL: composición propia, pertenencia e histor
       assert.ok(orden.productoSnapshot);
       await assert.rejects(prisma.pedido.update({ where: { numPedido: orden.numPedido }, data: { productoSnapshot: { falsificado: true } } }));
     });
+    await t.test('listado y detalle sólo exponen mail y nombre de cada usuario', async () => {
+      await prisma.persona.create({ data: {
+        mail, dni: String(stamp), telefono: 'solo-fixture', nombre: 'Prueba', apellido: 'Orden',
+      } });
+      await prisma.pedido.update({ where: { numPedido: orden.numPedido }, data: {
+        mailUsuarioCocinero: mail, idPerfilCocinero: admin.id,
+      } });
+      const listado = await (await request('/pedidos')).json() as { items: { numPedido: number }[] };
+      const detalle = await (await request(`/pedidos/${orden.numPedido}`)).json();
+      for (const item of [listado.items.find(p => p.numPedido === orden.numPedido), detalle]) {
+        const registro = item as { creador: { usuario: unknown }; cocinero: { usuario: unknown } };
+        for (const actor of [registro.creador, registro.cocinero]) {
+          assert.deepEqual(actor.usuario, { mail, persona: { nombre: 'Prueba', apellido: 'Orden' } });
+        }
+        assert.doesNotMatch(JSON.stringify(item), /contrasena|contraseña|sin-login-fixture/);
+      }
+    });
+    await t.test('orden congela referencias y blue aunque cambien luego de la vista previa', async () => {
+      await prisma.precioInsumo.update({ where: { id: precio.id }, data: { precioPorKg: 4000 } });
+      await prisma.cotizacionBlue.update({ where: { publicadaEn }, data: { ventaArsPorUsd: 2000 } });
+      assert.equal((await pedidos.estimacion(producto.idProducto, 200)).totalArs, 800);
+      const guardada = await pedidos.detail(orden.numPedido);
+      assert.deepEqual(guardada.estimacion, estimacion);
+      await assert.rejects(prisma.pedido.update({ where: { numPedido: orden.numPedido }, data: { estimacion: { totalArs: 1 } } }));
+    });
+    await prisma.cotizacionBlue.delete({ where: { publicadaEn } });
     const nuevasLineas = [{ idInsumo: insumos[0].id, cantidadInsumo: 20 }, { idInsumo: insumos[1].id, cantidadInsumo: 30 }];
     const actualizado = await productos.updateProducto(producto.idProducto, { nombreComercial: `Directo editado ${stamp}`, tipoComposicion: 'insumos', insumos: nuevasLineas, cantPorcionesAportadas: 3 });
     await t.test('edición crea revisión nueva y la orden conserva receta/nutrición/presentación al exportar', async () => {

@@ -23,9 +23,6 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
   const { user } = useAuth();
   const [productos, setProductos] = useState<Producto[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [mode, setMode] = useState<"gramos" | "paquetes" | "porciones">(
-    "paquetes"
-  );
   const [value, setValue] = useState<number | string>("");
   const [observacion, setObservacion] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -42,8 +39,6 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
   // Reset form state when modal opens (ensure stale data doesn't persist)
   const resetForm = () => {
     setSelectedId(null);
-    // force mode to paquetes so user edits only packages
-    setMode('paquetes');
     setValue('');
     setObservacion('');
     setSubmitting(false);
@@ -62,81 +57,18 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
     onClose();
   };
 
-  // Keep previous mode to convert value when switching units
-  const prevModeRef = React.useRef(mode);
-
-  // Selected product derived from productos/selectedId (moved up so effects can reference it)
   const selected = productos.find((p) => p.idProducto === selectedId);
-
-  // When mode changes, convert existing numeric value to the new unit so input reflects equivalence
-  useEffect(() => {
-    // Only convert when there is a selected product and a numeric value
-    if (!selected) return;
-    if (value === "" || value === null) return;
-    if (typeof value !== 'number') return;
-    const pesoPaquete = Number(selected.pesoNeto) || 0;
-    const porcion = Number(selected.formula?.porcion ?? 0) || 0;
-    if (!pesoPaquete || !porcion) {
-      // update prevModeRef then exit
-      prevModeRef.current = mode;
-      return;
-    }
-
-    const from = prevModeRef.current; // previous mode
-    const to = mode;
-    let gramosEquivalent = 0;
-    if (from === 'gramos') gramosEquivalent = Number(value);
-    else if (from === 'paquetes') gramosEquivalent = Number(value) * pesoPaquete;
-    else gramosEquivalent = Number(value) * porcion;
-
-    if (to === 'gramos') {
-      setValue(Number(Number(gramosEquivalent).toFixed(4)));
-    } else if (to === 'paquetes') {
-      const paquetesExact = gramosEquivalent / pesoPaquete;
-      // show exact equivalent (can be fractional in the UI) but arrows will step by 1
-      setValue(Number(Number(paquetesExact).toFixed(4)));
-    } else {
-      const porcionesExact = gramosEquivalent / porcion;
-      setValue(Number(Number(porcionesExact).toFixed(4)));
-    }
-
-    // finally update previous mode
-    prevModeRef.current = mode;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, selected]);
 
   const creatorMail = user?.mail ?? "Sesión no disponible";
   const [creationDate] = useState(() => new Date().toLocaleString());
 
 
   function calcular() {
-    if (!selected || typeof value !== "number" || value <= 0) return null;
-    const pesoPaquete = Number(selected.pesoNeto);
-    const porcion = Number(selected.formula?.porcion ?? 0);
-    if (!pesoPaquete || !porcion) return null;
-    let gramos = 0,
-      paquetes = 0,
-      porciones = 0;
-    if (mode === "gramos") {
-      gramos = value;
-      paquetes = gramos / pesoPaquete;
-      porciones = +(gramos / porcion).toFixed(6);
-    } else if (mode === "paquetes") {
-      // ensure paquetes are interpreted as integer count for conversion, but keep decimal representation for UI
-      paquetes = Math.round(value);
-      gramos = +(paquetes * pesoPaquete).toFixed(6);
-      // Use cantPorcionesAportadas for exact integer-based porciones (avoids floating point drift)
-      porciones = selected.cantPorcionesAportadas
-        ? paquetes * selected.cantPorcionesAportadas
-        : +(gramos / porcion).toFixed(6);
-    } else {
-      porciones = value;
-      gramos = +(porciones * porcion).toFixed(6);
-      paquetes = selected.cantPorcionesAportadas
-        ? porciones / selected.cantPorcionesAportadas
-        : +(gramos / pesoPaquete).toFixed(6);
-    }
-    return { gramos, paquetes, porciones };
+    if (!selected || typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) return null;
+    const porcion = Number(selected.formula?.porcion);
+    const gramos = Number((value * selected.pesoNeto).toFixed(4));
+    if (!Number.isFinite(gramos) || gramos <= 0 || !Number.isFinite(porcion) || porcion <= 0) return null;
+    return { gramos, paquetes: value, porciones: gramos / porcion };
   }
 
   const handleSubmit = async () => {
@@ -156,59 +88,6 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
       return;
     }
 
-    // ensure selected product object exists
-    if (!selected) {
-      setErrors((s) => ({ ...s, producto: 'Producto no encontrado' }));
-      return;
-    }
-
-    // Validation: the final quantities must resolve to an exact integer number of packages
-    const pesoPaquete = Number(selected.pesoNeto) || 0;
-    const porcion = Number(selected.formula?.porcion ?? 0) || 0;
-    const paquetesFloat = Number(conv.paquetes) || 0;
-    const porcionesFloat = Number(conv.porciones) || 0;
-    const EPS = 1e-6;
-
-    if (pesoPaquete <= 0 || porcion <= 0) {
-      const msg = 'Producto con datos de peso/porción inválidos';
-      setErrors((s) => ({ ...s, cantidad: msg }));
-      show({ message: msg, type: 'error' });
-      return;
-    }
-
-    if (mode === 'gramos') {
-      const rounded = Math.round(paquetesFloat);
-      if (Math.abs(paquetesFloat - rounded) > EPS) {
-        const next = Math.ceil(paquetesFloat);
-        const missingPaquetes = next - paquetesFloat;
-        const missingGramos = +(next * pesoPaquete - conv.gramos).toFixed(4);
-        const paqLabel = Math.round(missingPaquetes) === 1 ? 'paquete' : 'paquetes';
-        const nextLabel = next === 1 ? 'paquete' : 'paquetes';
-        const msg = `Cantidad en gramos no completa paquetes enteros. Faltan ${missingPaquetes.toFixed(4)} ${paqLabel} (~${missingGramos} g) para llegar a ${next} ${nextLabel}.`;
-        setErrors((s) => ({ ...s, cantidad: msg }));
-        return;
-      }
-    }
-
-    if (mode === 'porciones') {
-      const portionsPerPackage = pesoPaquete / porcion;
-      const roundedPPP = Math.round(portionsPerPackage);
-      if (roundedPPP <= 0) {
-        const msg = 'El producto tiene porciones por paquete inválidas';
-        setErrors((s) => ({ ...s, cantidad: msg }));
-        show({ message: msg, type: 'error' });
-        return;
-      }
-      const remainder = porcionesFloat % roundedPPP;
-      if (Math.abs(remainder) > EPS) {
-        const missingPorciones = roundedPPP - remainder;
-        const missingGramos = +(missingPorciones * porcion).toFixed(4);
-        const msg = `La cantidad en porciones no completa paquetes enteros. Faltan ${missingPorciones} porciones (~${missingGramos} g) para completar ${roundedPPP} porciones por paquete.`;
-        setErrors((s) => ({ ...s, cantidad: msg }));
-        return;
-      }
-    }
-
     const creatorProfile = selectAssignedProfile(user?.perfiles ?? [], localStorage.getItem('activeRole'), ['ADMINSIS', 'ADMINFAB']);
     if (!user || !creatorProfile) {
       setValidationError('Tu usuario no tiene un perfil habilitado para crear órdenes. Iniciá sesión nuevamente.');
@@ -216,10 +95,9 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
     }
     const payload: CreatePedidoRequest = {
       idProducto: selectedId,
-      gramos: Number(Number(conv.gramos).toFixed(4)),
-      // paquetes must be integer
-      paquetes: Math.round(Number(conv.paquetes)),
-      porciones: Number(Number(conv.porciones).toFixed(4)),
+      gramos: conv.gramos,
+      paquetes: conv.paquetes,
+      porciones: Number(conv.porciones.toFixed(4)),
       observacion: observacion || undefined,
       mailUsuarioCreador: user.mail,
       idPerfilCreador: creatorProfile.idPerfil,
@@ -268,10 +146,8 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
             <div className="border-t border-gray-100 pt-4">
               <div className="mb-2 text-sm text-gray-500"><span className="font-medium text-gray-700">Paquetes</span></div>
               <QuantityControl
-                mode={mode}
                 value={value}
                 setValue={setValue}
-                selected={selected}
                 disabled={!selected}
               />
               {conv && (
@@ -279,7 +155,7 @@ const PedidoFormModal: React.FC<Props> = ({ isOpen, onClose, onSubmit }) => {
                   <span className="text-xs text-gray-500 mr-1">Equivalencias:</span>
                   <span className="font-medium text-[#5d5448]">{formatQty(conv.gramos)} g</span>
                   <span className="mx-1 text-gray-400">•</span>
-                  <span className="font-medium text-[#5d5448]">{Math.round(conv.paquetes)} {Math.round(conv.paquetes) === 1 ? 'paquete' : 'paquetes'}</span>
+                  <span className="font-medium text-[#5d5448]">{conv.paquetes} {conv.paquetes === 1 ? 'paquete' : 'paquetes'}</span>
                   <span className="mx-1 text-gray-400">•</span>
                   <span className="font-medium text-[#5d5448]">{formatQty(conv.porciones)} porciones</span>
                 </div>

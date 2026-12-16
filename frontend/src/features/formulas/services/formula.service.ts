@@ -53,10 +53,11 @@ export class FormulaService {
 
   static async getCosto(idFormula: number): Promise<{
     cotizacionBlue?: CotizacionBlue | null;
+    faltaCotizacionBlue?: boolean;
     costoPorPorcion: number | null;
     esParcial: boolean;
     insumosSinPrecio: string[];
-    detalle: { insumo: string; gramos: number; precioPorKg: number | null; costoAporte: number | null }[];
+    detalle: { insumo: string; proveedor?: { id: number; nombre: string } | null; gramos: number; precioPorKg: number | null; costoAporte: number | null }[];
   }> {
     const { data } = await api.get(`/formulas/${idFormula}/costo`);
     return data;
